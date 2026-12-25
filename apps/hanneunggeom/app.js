@@ -162,7 +162,7 @@ function quiz(){
  const z=view,id=z.ids[z.pos],q=QS[id],U=uOf(id),pk=z.pick;
  const ch=q.o.map((c,k)=>{let cls="";if(pk!==null){if(k===q.ans)cls="ok";else if(k===pk)cls="no"}return `<button class="choice ${cls}" data-pick="${k}" ${pk!==null?"disabled":""}><b>${k+1}</b><span>${esc(c)}</span></button>`}).join("");
  const ok=pk===q.ans;
- const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+N[q.ans]}</strong><p>${esc(q.e)}</p></div>`;
+ const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+(q.ans+1)+"번"}</strong><p>${esc(q.e)}</p></div>`;
  return `<div class="qmeta"><span>${z.pos+1} / ${z.ids.length} · ${esc(U.name)}</span><span class="pt">${q.p}점</span></div>
  <p class="q">${esc(q.q)}</p>${q.d?`<div class="data">${esc(q.d)}</div>`:""}<div class="choices">${ch}</div>${exp}
  <div class="dock">${pk===null?`<button class="btn" disabled>답을 골라 주세요</button>`:`<button class="btn pri" data-a="next">${z.pos+1<z.ids.length?"다음 문제":"결과 보기"}</button>`}</div>`;
@@ -186,7 +186,7 @@ function done(){
  <p class="mut" style="margin:0 0 16px">${z.miss.length?`틀린 ${z.miss.length}문제는 오답 노트에 담았어요.`:"모두 맞혔어요. 멋져요!"}</p>
  ${z.miss.length?`<button class="btn red" data-a="retry">${ic("redo")} 틀린 문제만 바로 다시 풀기</button><div style="height:10px"></div>`:""}
  <div class="row2"><button class="btn" data-start="${z.code}">처음부터 다시</button><button class="btn" data-a="home">홈으로</button></div></div>
- ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${N[q.ans]} ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
+ ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${q.ans+1}번 · ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
 }
 
 function render(){
