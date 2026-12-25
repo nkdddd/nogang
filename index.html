@@ -823,6 +823,18 @@
   .badge .b-name{font-size:10.5px;font-weight:var(--fw-bold);color:var(--slate);line-height:1.25;}
   .toast-wrap{position:fixed;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:80;pointer-events:none;}
   .rep-seg{margin:0 16px 4px;flex:0 0 auto}
+  #payBar{position:relative}
+  .pay-bump{position:absolute;right:12px;top:6px;font-weight:800;color:#0E9F6E;font-size:15px;animation:payUp 1.8s ease forwards;pointer-events:none}
+  @keyframes payUp{0%{opacity:0;transform:translateY(8px) scale(.8)}20%{opacity:1;transform:translateY(0) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+  .pay-glow{box-shadow:0 0 0 3px rgba(14,159,110,.35)!important;transition:box-shadow .3s}
+  .celeb{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+  .celeb-card{background:#fff;border-radius:22px;padding:22px 28px;text-align:center;box-shadow:0 20px 50px rgba(30,20,90,.25);animation:celebIn .5s cubic-bezier(.2,1.4,.4,1)}
+  .celeb-card b{display:block;font-size:22px;margin-bottom:4px}.celeb-card small{color:#64748B;font-size:13.5px}
+  .celeb i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:confFall linear forwards}
+  @keyframes celebIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  @keyframes confFall{to{transform:translateY(105vh) rotate(720deg);opacity:.9}}
+  .wday .r.stp{color:#E0A100;font-size:13px;line-height:14px}
+  .td-streak{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FFF1E6;color:#C2410C;font-size:11.5px;font-weight:800}
   .toast-act{pointer-events:auto;margin-left:12px;border:none;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;font-weight:var(--fw-bold);padding:5px 11px;border-radius:999px;cursor:pointer}
   .toast{background:#1E2A4A;color:#fff;padding:11px 18px;border-radius:12px;font-weight:var(--fw-bold);font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:90%;animation:toastIn .22s ease;}
   .toast.good{background:#0E9F6E;} .toast.info{background:#6A58E6;} .toast.cheer{background:linear-gradient(135deg,#8E4EC6,#6A58E6);}
@@ -1359,6 +1371,10 @@
 .pure-u{font-weight:700}.pure-st{min-width:44px;height:40px;border-radius:10px;border:1px solid #BAE6FD;background:#fff;font-weight:700;cursor:pointer}
 .pure-sub{font-size:12px;color:#64748B;margin-top:6px}.pure-warn{font-size:12px;color:#B45309;min-height:0;margin-top:2px}
 .pure-ok{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-top:8px;cursor:pointer}.pure-ok input{width:18px;height:18px}
+.ds-more{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:2px 12px 10px;background:#FAFAFD}
+  .ds-more>summary{cursor:pointer;font-weight:var(--fw-bold);font-size:13.5px;padding:10px 0 4px;list-style:none}
+  .ds-more>summary::-webkit-details-marker{display:none}.ds-more>summary::after{content:" ▾";color:#94A3B8}.ds-more[open]>summary::after{content:" ▴"}
+  .ds-more>summary small{font-weight:600;color:#94A3B8;font-size:11.5px;margin-left:4px}
 .ds-q{font-weight:var(--fw-bold);font-size:14px;margin:12px 0 6px}.ds-q small{font-weight:600;color:#94A3B8;font-size:12px}
 .ds-stars{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .ds-st{border:0;background:none;font-size:32px;line-height:1;color:#E2E8F0;cursor:pointer;padding:0 2px}.ds-st.on{color:#F5B400}
@@ -1646,6 +1662,10 @@ function migrateAllowance(a){
   return {a, changed};
 }
 const wonFmt=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
+// 🔊 효과음 (메뉴에서 끌 수 있어요)
+const sfxOn=()=>{ try{ return localStorage.getItem("sfxOff")!=="1"; }catch(_){ return true; } };
+function sfx(k){ if(sfxOn()){ try{ window.SFX && SFX.play(k); }catch(_){} } }
+function sfxToggle(){ try{ localStorage.setItem("sfxOff", sfxOn()? "1" : "0"); }catch(_){} if(sfxOn()) sfx("ok"); openMenu(); }
 function toast(msg,type,act){
   const w=document.getElementById("toastWrap"); if(!w)return;
   const el=document.createElement("div"); el.className="toast"+(type?" "+type:""); el.textContent=msg;
@@ -1945,7 +1965,7 @@ function charGrowShow(ch, stage){
     <button class="cg-ok" onclick="this.closest('.char-grow').remove()">좋아요</button></div>`;
   box.addEventListener("click", e=>{ if(e.target===box) box.remove(); });
   document.body.appendChild(box);
-  try{ window.SFX && SFX.play("ok"); }catch(_){}
+  sfx("ok");
 }
 // 위쪽 작은 캐릭터 (누르면 내 캐릭터) — 숫자 배지 · 재촉 없음
 function updateCharBtn(){
@@ -2100,7 +2120,7 @@ async function toggleHabit(id, ds){
   render();
   if(document.querySelector(".hb-drawer")) drawHabits();
   if(was) return;
-  try{ window.SFX && SFX.play("ok"); }catch(_){}
+  sfx("ok");
   if(finished) setTimeout(()=>habitDoneShow(h.id), 400);
   else if(h.status!=="keep" && HABIT_MILES[n]) toast(`${h.emo} ${esc(h.name)} ${n}일째! ${HABIT_MILES[n]}`,"cheer");
   else toast(`${h.emo} 체크! ${h.status==="keep"? `유지 ${n}일` : `${n}/${HABIT_DAYS}일`}`,"good");
@@ -2140,7 +2160,7 @@ function habitDoneShow(id){
         <button class="hub-item" style="margin-top:8px" onclick="habitAfter('${h.id}','swap')"><span class="hub-emo">✨</span><span class="hub-txt"><b>다른 습관 시작</b><span>이 습관은 기록장에 남기고 새로 골라요</span></span><span class="hub-arr">›</span></button>
         <button class="hub-item" style="margin-top:8px" onclick="habitAfter('${h.id}','rest')"><span class="hub-emo">📜</span><span class="hub-txt"><b>기록장에 남기고 쉬기</b><span>잠깐 쉬어도 괜찮아요</span></span><span class="hub-arr">›</span></button>
       </div></div></div>`;
-  try{ window.SFX && SFX.play("star"); }catch(_){}
+  sfx("star");
 }
 async function habitAfter(id, how){
   const H=await loadHabits(), h=H.list.find(x=>x.id===id); if(!h) return;
@@ -2239,7 +2259,7 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
   const pct=goal>0? Math.min(100, Math.round(actMin/goal*100)) : 0;
   return `<div class="td-hero${full?" full":""}">
     <div class="td-row">
-      <div class="td-min"><small>${isToday? "오늘 공부" : `${ds.slice(5).replace("-","/")} 공부`}${(()=>{ if(state.plans===null) loadPlans().then(()=>{ if(state.view==="day") render(); }); const x=nextExam(ds); return x? ` · <span class="td-dd">${esc(x.name)} ${x.dd?`D-${x.dd}`:"D-DAY"}</span>` : ""; })()}</small><b>${actMin}<span> / ${goal}분</span></b>
+      <div class="td-min"><small>${isToday? "오늘 공부" : `${ds.slice(5).replace("-","/")} 공부`}${(()=>{ const n=isToday? streakDays() : 0; return n>=2? `<span class="td-streak" title="계획을 다 지킨 날이 이어졌어요 (할 일 없는 날은 건너뛰어요)">🔥 ${n}일 연속</span>` : ""; })()}${(()=>{ if(state.plans===null) loadPlans().then(()=>{ if(state.view==="day") render(); }); const x=nextExam(ds); return x? ` · <span class="td-dd">${esc(x.name)} ${x.dd?`D-${x.dd}`:"D-DAY"}</span>` : ""; })()}</small><b>${actMin}<span> / ${goal}분</span></b>
         <button class="td-goal" onclick="drawGoalSheet('${ds}')">🎯 ${dType==="free"?"자율학습일":"등교일"} · 목표 ${goal}분 ›</button></div>
       <div class="td-rings">${R.map(r=>`<div>${ringSvg(r.v,r.c,r.emo)}<small>${r.name}</small></div>`).join("")}</div>
     </div>
@@ -2506,7 +2526,7 @@ async function sendCheer(to, k){
   try{
     await db.collection("planner").doc(to).collection("cheers").doc(id).set({from:state.user.uid, sticker:k, day, at:Date.now()});
     S[to+k]=1; try{ localStorage.setItem(sentKey(), JSON.stringify(S)); }catch(_){}
-    toast("👍 응원을 보냈어요","good"); try{ window.SFX && SFX.play("ok"); }catch(_){}
+    toast("👍 응원을 보냈어요","good"); sfx("ok");
     drawFriends(true);
   }catch(e){ toast("보내지 못했어요 (오늘 이미 보냈거나 아직 친구 승인 전이에요)","info"); }
 }
@@ -2684,7 +2704,7 @@ async function rankLike(uid){
     b.set(like,{at:Date.now()});
     b.update(ref,{likes:firebase.firestore.FieldValue.increment(1)});
     await b.commit();
-    try{ window.SFX && SFX.play("ok"); }catch(_){}
+    sfx("ok");
     if(rankView!=="fam") drawRanks(true);
   }catch(e){ toast("이미 응원했어요","info"); }
 }
@@ -2810,7 +2830,7 @@ async function hallLike(id){
     b.set(ref.collection("likes").doc(state.user.uid),{at:Date.now()});
     b.update(ref,{likes:firebase.firestore.FieldValue.increment(1)});
     await b.commit();
-    try{ window.SFX && SFX.play("ok"); }catch(_){}
+    sfx("ok");
     drawHall(hallTab, true);
   }catch(e){ toast("이미 응원했어요","info"); }
 }
@@ -2933,7 +2953,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-4";
+const APP_VER="2026.12.25-5";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3524,6 +3544,7 @@ async function refreshWeakCache(){
     const snap=await plannerRef().collection("tasks").where("date",">=",from).get();
     const tasks=snap.docs.map(d=>d.data());
     state.weakCache=weakSubjects(tasks, state.categories, 4);
+    state.recentTasks={uid:state.ownerUid, list:tasks};
   }catch(e){ console.error(e); state.weakCache=null; }
 }
 
@@ -4622,7 +4643,7 @@ function todoHead(){
   for(let i=0;i<7;i++){
     const x=addDays(ws,i), xs=fmt(x), ts=state.tasks.filter(t=>t.date===xs), done=ts.filter(t=>t.done).length;
     const cls=["wday", xs===ds?"on":"", xs===today?"today":"", x.getDay()===0?"sun":"", x.getDay()===6?"sat":"", ts.length&&done===ts.length?"full":""].join(" ");
-    strip+=`<button class="${cls}" onclick="selectDay('${xs}')"><span class="w">${WD[i]}</span><span class="n">${x.getDate()}</span><span class="r">${ts.length? (done===ts.length?"✓ ":"")+`${done}/${ts.length}` : ""}</span></button>`;
+    strip+=`<button class="${cls}" onclick="selectDay('${xs}')"><span class="w">${WD[i]}</span><span class="n">${x.getDate()}</span><span class="r${ts.length&&done===ts.length?" stp":""}">${ts.length? (done===ts.length? "⭐" : `${done}/${ts.length}`) : ""}</span></button>`;
   }
   const sub = ds===today? "오늘" : `${d.getMonth()+1}월 ${d.getDate()}일`;
   return `<div class="page-h">
@@ -4712,7 +4733,10 @@ async function refreshPayBar(){
     }
     const P=await computeWeekPay(state.ownerUid);
     if(seq!==payBarSeq) return;
+    const prevAmt=state._payAmt; state._payAmt=P.amount;
     el.innerHTML=payBarHTML(P);
+    if(state._payBump){ state._payBump=false; const up=Math.round(P.amount-(prevAmt==null? P.amount : prevAmt));
+      if(up>0){ const b=document.createElement("span"); b.className="pay-bump"; b.textContent=`+₩${up.toLocaleString()}`; el.appendChild(b); el.classList.add("pay-glow"); setTimeout(()=>{ b.remove(); el.classList.remove("pay-glow"); }, 1800); sfx("pop"); } }
   }catch(e){ console.warn("용돈 바", e); }
 }
 function updateTopChips(){
@@ -4936,6 +4960,7 @@ function openMenu(){
     ${isParent? hubItem("🔔","용돈 알림","자녀가 이번 주를 종료하면 · 푸시 · 이메일","drawNotify()") : ""}
     ${hubItem("⚙️","설정","계정 · 목표시간 · 방학 · 과목/교재 · 템플릿","openDrawer('settings')")}
     ${hubItem("🔗","학습앱 인정 시간","천문장 · 영단어 · 문법 환산과 상한","drawExtApps()")}
+    ${hubItem(sfxOn()? "🔊" : "🔇", `효과음 ${sfxOn()? "켜짐" : "꺼짐"}`, "완료 · 축하 소리 · 누르면 바뀌어요", "sfxToggle()")}
     <div class="r-sec">화면 보기</div>
     <div class="seg" style="margin:0 0 10px">
       ${[["auto","자동"],["pc","PC"],["mobile","모바일"]].map(([k,l])=>`<button class="${Device.pref()===k?"on":""}" onclick="Device.set('${k}');openMenu()">${l}</button>`).join("")}
@@ -6057,24 +6082,27 @@ function openDoneSheet(t){
 function drawDoneSheet(){
   const d=doneDraft, t=d && state.tasksMap[d.id]; if(!t) return;
   const su=subjById(t.subjectId), tb=tbById(t.textbookId);
-  const ready=pureOk(d) && (d.planned? d.doneStars!=null : (d.content.trim() && d.doneStars!=null && d.underStars!=null));
+  const ready=pureOk(d);
+  const more=[d.doneStars, d.underStars].some(v=>v!=null) || String(d.help||"").trim() || d.more;
   const inner=`<div class="modal-head"><h3>✅ 학습 완료</h3><button class="icon-btn sm" onclick="closeModal()">✕</button></div>
     <div class="modal-body">
       <div class="tags" style="margin-bottom:10px"><span class="subj-tag" style="background:${su?su.color:"#94A3B8"}">${esc(su?su.name:"과목")}</span>
         ${tb?`<span class="tb-tag">${esc(tb.name)}</span>`:""}<span class="time-tag">계획 ${Number(t.plannedMin)||0}분</span></div>
       ${pureHTML(d, t)}
       ${d.planned? `
-        <div class="ds-box"><div class="ds-lbl">📝 계획한 내용</div><div class="ds-plan">${esc(t.unit)}</div></div>
-        <div class="ds-q">계획한 만큼 얼마나 했나요? (성취도)</div>${starsHTML("doneStars", d.doneStars)}
-        <div class="ds-q">얼마나 이해했나요? <small>(이해도 · 선택)</small></div>${gradeHTML("underStars", d.underStars)}`
+        <div class="ds-box"><div class="ds-lbl">📝 계획한 내용</div><div class="ds-plan">${esc(t.unit)}</div></div>`
       : `
-        <div class="ds-q">무엇을 공부했나요? <small>(미리 적지 않았어요)</small></div>
+        <div class="ds-q">무엇을 공부했나요? <small>(선택)</small></div>
         <div class="tm-area mic-wrap"><textarea id="dsContent" rows="2" maxlength="100" placeholder="예: 수학 3단원 일차함수 p.42-58 · 영단어 Day 12" oninput="doneDraft.content=this.value;dsOkSync()">${esc(d.content)}</textarea>${micBtn("dsContent")}</div>
-        <div class="ds-q">계획한 만큼 했나요? (이행)</div>${starsHTML("doneStars", d.doneStars)}
-        <div class="ds-q">얼마나 이해했나요? (이해도)</div>${gradeHTML("underStars", d.underStars)}`}
+        `}
+      <details class="ds-more" ${more?"open":""} ontoggle="doneDraft.more=this.open">
+        <summary>더 적기 <small>성취도 · 이해도 · 스스로 점검 · 질문 (선택)</small></summary>
+      <div class="ds-q">계획한 만큼 얼마나 했나요? (성취도)</div>${starsHTML("doneStars", d.doneStars)}
+      <div class="ds-q">얼마나 이해했나요? (이해도)</div>${gradeHTML("underStars", d.underStars)}
       ${checkHTML(d, t)}
-      <div class="ds-q">❓ 질문할 것 · 도움이 필요한 부분 <small>(선택)</small></div>
+      <div class="ds-q">❓ 질문할 것 · 도움이 필요한 부분</div>
       <div class="tm-area mic-wrap"><input class="inp" id="dsHelp" maxlength="80" value="${esc(d.help||"")}" placeholder="예: 직선의 방정식 3번 풀이를 모르겠어요" oninput="doneDraft.help=this.value">${micBtn("dsHelp")}</div>
+      </details>
       <div class="ds-hint">${d.planned? "계획한 내용은 할 일 수정에서 바꿀 수 있어요" : "💡 다음부터는 계획할 때 '공부할 내용'을 미리 적으면 완료할 때 별점만 주면 돼요"}</div>
     </div>
     <div class="modal-foot tm-foot">
@@ -6089,7 +6117,7 @@ function drawDoneSheet(){
 // ⏱ 순공 시간 입력 칸
 function pureOk(d){ const v=Number(d.pure); return d.pure!=="" && isFinite(v) && v>=0 && v<=600 && d.honest; }
 function dsOkSync(){ const d=doneDraft, b=document.getElementById("dsOk"), t=d && state.tasksMap[d.id]; if(!b||!t) return;
-  b.disabled=!(pureOk(d) && (d.planned? d.doneStars!=null : (d.content.trim() && d.doneStars!=null && d.underStars!=null)));
+  b.disabled=!pureOk(d);
   const w=document.getElementById("pmWarn"), v=Number(d.pure), pl=Number(t.plannedMin)||0;
   if(w) w.textContent = d.pure===""? "" : v>pl*1.5 && pl? `계획(${pl}분)보다 많이 했네요! 맞다면 그대로 두세요` : v===0? "0분이면 용돈 인정 시간은 없어요" : ""; }
 function pureSet(v){ doneDraft.pure=String(Math.max(0, Math.min(600, v))); const i=document.getElementById("dsPure"); if(i) i.value=doneDraft.pure; dsOkSync(); }
@@ -6107,11 +6135,12 @@ function pureHTML(d, t){
 }
 async function saveDoneSheet(){
   const d=doneDraft, t=d && state.tasksMap[d.id]; if(!t) return;
-  if(!pureOk(d) || d.doneStars==null || (!d.planned && (!d.content.trim() || d.underStars==null))) return;
-  const extra={doneStars:d.doneStars, actualMin:Math.round(Number(d.pure)), pureIn:true};
+  if(!pureOk(d)) return;
+  const extra={actualMin:Math.round(Number(d.pure)), pureIn:true};
+  if(d.doneStars!=null) extra.doneStars=d.doneStars;
   if(d.underStars!=null) extra.underStars=d.underStars;
   if(String(d.help||"").trim()){ extra.help=d.help.trim(); extra.helpOk=false; }
-  if(!d.planned){ extra.unit=d.content.trim(); extra.contentAfter=true; }
+  if(!d.planned && String(d.content||"").trim()){ extra.unit=d.content.trim(); extra.contentAfter=true; }
   try{ checkApply(d, t, extra); }catch(e){ console.warn("점검", e); }
   closeModal(); doneDraft=null;
   await finishTask(t, extra);
@@ -6127,6 +6156,34 @@ async function finishTask(t, extra){
   autoReviewAfter(saved).catch(e=>console.warn("자동 복습", e));
   const left=state.tasks.filter(x=>x.date===t.date && !x.done && x.id!==t.id).length;
   toast(`완료 · 순공 ${actualMin}분${left? ` · 남은 ${left}개` : " · 오늘 계획 끝!"}`,"good", {label:"되돌리기", fn:()=>undoDone(prev, hadRv)});
+  state._payBump=true; schedulePayBar(300);                     // 용돈 바에 +₩ 올라가는 모습
+  if(!state.viewingChild){
+    if(!left && t.date===fmt(new Date())){ sfx("victory"); celebrate("오늘 계획 100% 🎉", `${state.tasks.filter(x=>x.date===t.date).length}개 모두 해냈어요!`); }
+    else sfx("ok");
+  }
+  streakBump(saved);
+}
+// 🔥 연속 기록: 계획을 다 지킨 날이 이어진 수 (할 일이 없는 날은 건너뛰고, 오늘은 다 하면 포함 · 아직이면 어제까지)
+function streakDays(){
+  const R=state.recentTasks; if(!R || R.uid!==state.ownerUid) return 0;
+  const m={}; R.list.forEach(t=>{ if(t.date) m[t.id]=t; }); state.tasks.forEach(t=>{ m[t.id]=t; });
+  const by={}; Object.values(m).forEach(t=>{ (by[t.date]=by[t.date]||[]).push(t); });
+  let n=0; const today=fmt(new Date());
+  for(let i=0;i<28;i++){ const ds=fmt(addDays(new Date(),-i)), L=by[ds]||[];
+    if(!L.length) continue;
+    const full=L.every(t=>t.done);
+    if(ds===today){ if(full) n++; continue; }
+    if(!full) break; n++; }
+  return n;
+}
+function streakBump(t){ const R=state.recentTasks; if(R && R.uid===state.ownerUid){ const i=R.list.findIndex(x=>x.id===t.id); if(i>=0) R.list[i]=t; else R.list.push(t); } }
+// 🎉 축하 화면 (색종이 · 2.6초)
+function celebrate(title, sub){
+  const w=document.createElement("div"); w.className="celeb";
+  const C=["#6A58E6","#E5484D","#F5A524","#0E9F6E","#0EA5E9","#DB2777"];
+  let conf=""; for(let i=0;i<46;i++) conf+=`<i style="left:${Math.random()*100}%;background:${C[i%C.length]};animation-duration:${1.6+Math.random()*1.4}s;animation-delay:${Math.random()*.4}s;transform:rotate(${Math.random()*180}deg)"></i>`;
+  w.innerHTML=`${conf}<div class="celeb-card"><b>${esc(title)}</b><small>${esc(sub||"")}</small></div>`;
+  document.body.appendChild(w); setTimeout(()=>w.remove(), 2600);
 }
 // ↩ 잘못 누른 완료 되돌리기 (5초 안) — 완료 때 자동으로 넣은 복습도 같이 빼요
 async function undoDone(prev, hadRv){
