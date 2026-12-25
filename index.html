@@ -339,6 +339,8 @@
   .hub-arr{color:#CBD5E1;font-size:20px;flex-shrink:0;}
 
   /* 학습 타이머 */
+  .timer-btn.go{background:#6A58E6;color:#fff;border-color:#6A58E6;padding:8px 14px;font-size:13px;box-shadow:0 4px 12px rgba(106,88,230,.3)}
+  .timer-btn.fin{background:#0E9F6E;color:#fff;border-color:#0E9F6E}
   .timer-btn{border:1.5px solid #DCD6F7;background:#F7F6FE;color:#6A58E6;border-radius:9px;padding:6px 11px;font-weight:var(--fw-semibold);font-size:12px;cursor:pointer;}
   .timer-btn.on{border-color:#E5484D;background:#FFF5F6;color:#E5484D;animation:tmrPulse 1.6s ease-in-out infinite;}
   @keyframes tmrPulse{0%,100%{opacity:1}50%{opacity:.6}}
@@ -381,6 +383,12 @@
 
   /* 파트너 몬스터 */
   .carry-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+  .cp-quick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0 8px}
+  .cp-quick button{border:1.5px solid #DCD6F7;background:#F7F6FE;color:#4B3FA6;border-radius:12px;padding:10px 14px;font:inherit;font-size:13.5px;font-weight:var(--fw-bold);cursor:pointer}
+  .empty small{display:block;margin-top:4px;color:#94A3B8;font-size:12px}
+  .cp-week{display:block;width:100%;margin:0 0 10px;border:1.5px dashed #DCD6F7;background:#fff;color:#4B3FA6;border-radius:12px;padding:9px;font:inherit;font-size:13px;font-weight:var(--fw-bold);cursor:pointer}
+  .cp-week.hot{border-style:solid;background:#F7F6FE}.cp-week small{color:#94A3B8;font-weight:600;margin-left:4px}
+  .cp-adv{font-style:normal;color:#94A3B8;font-size:11.5px}.cp-advt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
   .carry-row{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line,#E4E4EA);border-radius:12px;padding:9px 10px;cursor:pointer;background:var(--surface,#fff)}
   .carry-row input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--accent,#6A58E6)}
   .carry-row:has(input:checked){border-color:var(--accent,#6A58E6);background:color-mix(in srgb,var(--accent,#6A58E6) 7%,var(--surface,#fff))}
@@ -2953,7 +2961,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-5";
+const APP_VER="2026.12.25-6";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -5190,7 +5198,9 @@ async function focusFinish(silent){
   FocusSound.setMeta({title:"🎉 집중 완료!"});
   await focusRecord(Math.min(used, F.total/1000), true);
   focusSave();
-  if(!silent){ toast(`🎉 ${F.doneMin}분 집중 완료!`,"cheer"); if(navigator.vibrate) try{navigator.vibrate([200,100,200]);}catch(_){} }
+  if(!silent){ toast(`🎉 ${F.doneMin}분 집중 완료!`,"cheer"); if(navigator.vibrate) try{navigator.vibrate([200,100,200]);}catch(_){}
+    const ft=F.taskId && state.tasksMap[F.taskId];
+    if(ft && !ft.done && state.ownerUid===state.user.uid) setTimeout(()=>{ if(confirm(`「${focusTaskLabel(ft)}」 끝났나요? 완료로 체크할까요?`)) toggleDone(ft.id); }, 400); }
   if(state.tab==="timer") render();
 }
 async function focusEnd(){
@@ -5744,7 +5754,9 @@ function renderWeek(){
       </div>
     </div>`;
   }
-  return `<div class="week">${cols}</div>`;
+  const thisN=state.tasks.filter(t=>wkDays.includes(t.date)).length;
+  return `<button class="cp-week${thisN? "" : " hot"}" onclick="copyPlanOpen('${fmt(addDays(s,-7))}','${wkDays[0]}',7)">📋 지난주 계획 그대로 가져오기${thisN? "" : " <small>이번 주가 비어 있어요</small>"}</button>
+    <div class="week">${cols}</div>`;
 }
 
 /* ----- 일간 ----- */
@@ -5839,8 +5851,11 @@ function renderDay(){
 
   let rows="";
   const tot=monReady();
+  state._firstUndone= isToday && !state.viewingChild? ((ts.find(t=>!t.done && !taskApp(t))||{}).id||null) : null;
   if(ts.length===0){
-    rows=`<div class="empty">오늘 계획한 학습이 없어요.<br>오른쪽 위 + 로 할 일을 추가하세요.</div>`;
+    rows=`<div class="empty">${isToday?"오늘":"이날"} 계획한 학습이 없어요.
+      ${state.viewingChild && state.profile.role!=="parent"? "" : `<div class="cp-quick"><button onclick="copyPlanOpen('${fmt(addDays(state.cursor,-1))}','${ds}',1)">📋 어제처럼 넣기</button><button onclick="copyPlanOpen('${fmt(addDays(state.cursor,-7))}','${ds}',1)">📋 지난주 ${WD[state.cursor.getDay()]}요일처럼</button></div>`}
+      <small>또는 오른쪽 위 + 로 하나씩 추가해요</small></div>`;
   }else{
     ts.forEach(t=>rows+=renderTaskRow(t));
   }
@@ -7411,6 +7426,66 @@ function startTimer(id){
   render();
   toast("⏱ 타이머 시작! 집중해 볼까요","good");
 }
+/* 📋 계획 가져오기: 지난 날짜의 계획을 같은 요일 순서로 복사 (내용 번호는 다음으로 넘겨요: DAY 10 → DAY 11)
+ *  src: 가져올 첫날 · dst: 넣을 첫날 · n: 일수(1 또는 7) · 복습 · 점검 할 일은 빼요 · 같은 걸 두 번 넣어도 안 겹쳐요(id 고정) */
+let cpDraft=null;
+function cpAdvance(list){
+  const key=t=>{ const u=String(t.unit||""), m=u.match(/\d+/g); return m && m.length===1? t.subjectId+"|"+u.replace(/\d+/,"#") : null; };
+  const G={}; list.forEach(t=>{ const k=key(t); if(k) (G[k]=G[k]||[]).push(Number(String(t.unit).match(/\d+/)[0])); });
+  // 순서 번호만 올려요: DAY·Unit·강·회·단원·챕터 같은 말이 붙었거나, 지난 계획에서 번호가 실제로 바뀌어 온 경우 ('2지문' · '30분' 같은 양은 그대로)
+  const SEQ=/(day|unit|lesson|ch(apter)?|part|강|회|단원|과|챕터|일차|차시)\s*\d+|\d+\s*(강|회|단원|과|챕터|일차|차시)(?![가-힣])/i;
+  return t=>{ const k=key(t); if(!k) return t.unit||""; const ns=G[k], dist=new Set(ns).size;
+    if(dist<2 && !SEQ.test(String(t.unit))) return t.unit||"";
+    const span=dist>1? Math.max(...ns)-Math.min(...ns)+1 : 1;
+    return String(t.unit).replace(/\d+/, m=>String(Number(m)+span)); };
+}
+async function copyPlanOpen(src, dst, n){
+  hubShell("📋 계획 가져오기", `<div class="empty">불러오는 중…</div>`);
+  const to=fmt(addDays(parseD(src), n-1));
+  let L=[]; try{ L=(await plannerRef().collection("tasks").where("date",">=",src).where("date","<=",to).get()).docs.map(d=>d.data()); }catch(e){ console.warn(e); }
+  L=L.filter(t=>!t.reviewOf && t.method!=="복습" && !/^(rv|mg)-/.test(String(t.id))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.order||0)-(b.order||0));
+  const adv=cpAdvance(L), off=Math.round((parseD(dst)-parseD(src))/86400000);
+  cpDraft={src, dst, n, adv:true, items:L.map(t=>({t, on:true, date:fmt(addDays(parseD(t.date),off)), next:adv(t)}))};
+  copyPlanDraw();
+}
+function copyPlanDraw(){
+  const D=cpDraft; if(!D) return;
+  const lbl=ds=>{ const d=parseD(ds); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
+  const rows=D.items.map((x,i)=>{ const su=subjById(x.t.subjectId), u=D.adv? x.next : (x.t.unit||"");
+    return `<label class="carry-row"><input type="checkbox" ${x.on?"checked":""} onchange="cpDraft.items[${i}].on=this.checked;copyPlanCount()">
+      <span class="subj-tag" style="background:${su?su.color:"#94A3B8"}">${esc(su?su.name:"과목")}</span>
+      <span class="cr-t">${esc(u||"학습")}${D.adv && u!==(x.t.unit||"")? ` <em class="cp-adv">← ${esc(x.t.unit)}</em>` : ""}<small>${lbl(x.date)} · ${Number(x.t.plannedMin)||0}분</small></span></label>`; }).join("");
+  hubShell("📋 계획 가져오기", D.items.length? `
+    <div style="font-size:13px;color:#64748B;margin-bottom:10px;line-height:1.5">${lbl(D.src)}${D.n>1?` ~ ${lbl(fmt(addDays(parseD(D.src),D.n-1)))}`:""} 계획을 ${lbl(D.dst)}${D.n>1?"부터 같은 요일로":"에"} 넣어요. 빼고 싶은 건 체크를 풀어요.</div>
+    <label class="cp-advt"><input type="checkbox" ${D.adv?"checked":""} onchange="cpDraft.adv=this.checked;copyPlanDraw()"> 번호는 다음으로 (예: DAY 10 → DAY 11)</label>
+    <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0 12px">${rows}</div>
+    <button class="add-btn" id="cpGo" style="width:100%" onclick="copyPlanApply()">넣기</button>`
+  : `<div class="empty">그 기간에 가져올 계획이 없어요.</div>`);
+  copyPlanCount();
+}
+function copyPlanCount(){ const b=document.getElementById("cpGo"); if(!b||!cpDraft) return; const k=cpDraft.items.filter(x=>x.on).length; b.disabled=!k; b.textContent=k? `${k}개 넣기` : "고른 계획이 없어요"; }
+async function copyPlanApply(){
+  const D=cpDraft; if(!D) return; const pick=D.items.filter(x=>x.on); if(!pick.length) return;
+  const b=document.getElementById("cpGo"); if(b){ b.disabled=true; b.textContent="넣는 중…"; }
+  let n=0;
+  for(const x of pick){
+    const {id, done, doneAt, actualMin, timerMin, focusMin, score, rating, understood, parentComment, creditRate, checkedAt, appLinked, doneStars, underStars, help, helpOk, check, mgr, pureIn, carriedFrom, carriedTo, contentAfter, byParent, ...rest}=x.t;
+    await saveTask({...rest, id:`cp-${x.date}-${id}`, date:x.date, unit:D.adv? x.next : (x.t.unit||""), done:false, actualMin:0, timerMin:0, score:"", rating:0, understood:"", parentComment:"", order:(Number(x.t.order)||0)+n*0.001});
+    n++;
+  }
+  cpDraft=null; closeDrawer(); sfx("ok");
+  toast(`📋 ${n}개 계획을 넣었어요`,"good");
+  if(state.tab==="todo" && fmt(state.cursor)!==D.dst){ state.cursor=parseD(D.dst); subscribeTasks(); }
+}
+// ✅ 타이머를 멈추고 바로 완료 창 (잰 시간이 순공 칸에 들어가 있어요)
+async function timerFinish(id){
+  const t0=state.tasksMap[id]; if(!t0) return;
+  const tm=(Number(t0.timerMin)||0)+Math.round(timerElapsedMin());
+  await stopTimer(true);
+  const t=state.tasksMap[id]||t0; if(t.done) return;
+  if(!creditFor(t.date).ok) return toggleDone(id);
+  openDoneSheet({...t, timerMin:tm, actualMin:Math.max(Number(t.actualMin)||0, tm)});   // 저장 반영 전이라도 잰 시간으로 채워요
+}
 async function stopTimer(silent){
   if(!state.timer) return;
   const taskId=state.timer.taskId;
@@ -7434,9 +7509,10 @@ function timerBtnHTML(t){
   if(t.done) return "";
   const on=state.timer && state.timer.taskId===t.id;
   const acc=Number(t.timerMin)||0;
-  return on
-    ? `<button class="timer-btn on" onclick="stopTimer()">⏹ <span id="timerClock">0:00</span> 정지</button>`
-    : `<button class="timer-btn" onclick="startTimer('${t.id}')">▶ 타이머${acc?` · ${acc}분`:""}</button>`;
+  if(on) return `<button class="timer-btn on" onclick="stopTimer()" title="시간만 저장하고 잠깐 멈춰요">⏸ <span id="timerClock">0:00</span></button>
+    <button class="timer-btn fin" onclick="timerFinish('${t.id}')">✅ 끝 · 완료</button>`;
+  const first=state._firstUndone===t.id;
+  return `<button class="timer-btn${first?" go":""}" onclick="startTimer('${t.id}')">▶ ${first? "지금 시작" : "타이머"}${acc?` · ${acc}분`:""}</button>`;
 }
 
 /* ============================================================
