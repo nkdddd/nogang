@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한능검 심화 변형 문제풀이</title>
+<meta name="claude:search" content="한국사능력검정시험 심화 대비 문제풀이 웹앱이에요. 최근 기출 경향을 바탕으로 새로 만든 변형 문제를 단원별·실전 세트로 풀고, 해설을 보고, 틀린 문제를 다시 풀 수 있어요. 시대별 단원 정리와 강의 영상 링크가 있고, 진한 초록과 주홍색의 깔끔한 화면이에요. 한능검 모의고사, 한국사 퀴즈, 오답노트와 비슷해요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1916);--ink:light-dark(#14211d,#e6eeeb);--mut:light-dark(#55665f,#9fb2ab);--g:light-dark(#1d5c4b,#18493c);--g2:light-dark(#e4f0ea,#16302a);--r:light-dark(#cf3f26,#ff7a5c);--line:light-dark(#d6e2dc,#27413a);--card:light-dark(#f6faf8,#13231f);--ok:light-dark(#1d7a4e,#5fd39a);--no:light-dark(#c2361f,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gowun Batang",serif;line-height:1.15;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+a{color:var(--g)}:root[data-theme=dark] a{color:#8fd6bd}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) a{color:#8fd6bd}}
+header{background:var(--g);color:#fff}
+.wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0}
+.brand{font-family:"Gowun Batang",serif;font-size:19px;background:none;border:0;color:#fff;padding:6px 0;min-height:44px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:8px 14px;min-height:44px;font-size:15px}
+nav button[aria-current=true]{background:#fff;color:var(--g)}
+.hero{padding:26px 0 30px}
+.hero h1{font-size:clamp(30px,5vw,46px)}
+.hero p{margin:10px 0 0;color:#dcebe5;max-width:640px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.stat{background:rgba(255,255,255,.1);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:28px;font-family:"Gowun Batang",serif}
+.stat span{font-size:14px;color:#dcebe5}
+main{padding:26px 0 60px}
+section{margin-bottom:34px}
+h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:12px}
+.lead{color:var(--mut);margin:-4px 0 14px}
+.band{display:flex;height:58px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.band button{border:0;padding:4px;font-size:12px;line-height:1.2;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+.band button:hover{filter:brightness(1.12)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:20px}
+.meta{font-size:14px;color:var(--mut)}
+.meter{height:8px;background:var(--g2);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--g)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.btn{border:1px solid var(--g);background:transparent;color:var(--g);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
+:root[data-theme=dark] .btn{color:#8fd6bd;border-color:#8fd6bd}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn{color:#8fd6bd;border-color:#8fd6bd}}
+.btn.pri{background:var(--g);color:#fff;border-color:var(--g)}
+.btn.red{background:var(--r);border-color:var(--r);color:#fff}
+.btn[disabled]{opacity:.45;cursor:default}
+ul.sum{margin:0;padding-left:20px}ul.sum li{margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:var(--g2);border-radius:99px;padding:4px 11px;font-size:14px}
+.trap{border-left:4px solid var(--r);background:var(--card);padding:12px 14px;border-radius:0 10px 10px 0}
+.vids{display:grid;gap:8px}
+.vid{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none;color:var(--ink)}
+.vid small{color:var(--mut);white-space:nowrap}
+.qhead{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.prog{height:6px;background:var(--g2);border-radius:99px;overflow:hidden;margin-bottom:18px}
+.prog i{display:block;height:100%;background:var(--r);transition:width .2s}
+.qno{font-family:"Gowun Batang",serif;font-size:22px}
+.q{font-size:18px;font-weight:500;margin:0 0 12px}
+.data{white-space:pre-wrap;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.choices{display:grid;gap:8px}
+.choice{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px 14px;min-height:48px;display:flex;gap:10px}
+.choice:hover:not([disabled]){border-color:var(--g)}
+.choice b{flex:none;width:1.5em}
+.choice.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--bg))}
+.choice.no{border-color:var(--no);background:color-mix(in srgb,var(--no) 12%,var(--bg))}
+.choice[disabled]{cursor:default}
+.exp{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--g2)}
+.exp strong.ok{color:var(--ok)}.exp strong.no{color:var(--no)}
+.big{font-size:clamp(44px,8vw,64px);font-family:"Gowun Batang",serif;line-height:1}
+.list{display:grid;gap:8px}
+.item{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.note{font-size:14px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding:20px 0 40px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:22px}.top{flex-wrap:wrap}.band{height:48px}.band button{font-size:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <button class="brand" id="brand" type="button">한능검 심화 변형 문제풀이</button>
+   <nav id="nav">
+    <button type="button" data-v="home">홈</button>
+    <button type="button" data-v="units">단원 정리</button>
+    <button type="button" data-v="sets">실전 세트</button>
+    <button type="button" data-v="wrong">오답 노트</button>
+    <button type="button" data-v="mine">내 기록</button>
+    <button type="button" id="login" hidden>로그인</button>
+   </nav>
+  </div>
+  <div class="hero" id="hero">
+   <h1>기출 경향대로 만든 심화 변형 문제</h1>
+   <p>최근 심화 79~81회의 단골 주제를 바탕으로 새로 쓴 문제예요. 풀고 나면 바로 해설이 나오고, 틀린 문제는 오답 노트에 모여요.</p>
+   <div class="stats" id="stats"></div>
+  </div>
+ </div>
+</header>
+<main><div class="wrap" id="app"><p>불러오는 중이에요.</p></div></main>
+<footer><div class="wrap">
+ <p>문제는 한국사능력검정시험 심화 기출의 출제 경향을 바탕으로 새로 만든 변형 문제예요. 실제 기출 원문은 국사편찬위원회의 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요.</p>
+ <p>로그인하지 않으면 풀이 기록은 이 브라우저에만 저장돼요. 로그인하면 계정에 저장되어 다른 기기에서도 이어서 풀 수 있어요.</p>
+</div></footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase.js"></script>
+</body>
+</html>

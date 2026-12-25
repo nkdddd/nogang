@@ -1,0 +1,70 @@
+// 회원 로그인과 회원별 풀이 기록 — 우리집 학습플래너와 같은 Firebase 프로젝트(splan-5512)
+// 기록 위치: planner/{uid}/apps/hanneunggeom  (기존 보안 규칙: 본인과 연결된 부모만 읽고 쓰기)
+(function () {
+  const firebaseConfig = {
+    apiKey: "AIzaSyD9lZX32VYmHKBJjyovm84Df7B-25953V4",
+    authDomain: "splan-5512.firebaseapp.com",
+    projectId: "splan-5512",
+    storageBucket: "splan-5512.firebasestorage.app",
+    messagingSenderId: "161378084495",
+    appId: "1:161378084495:web:3bf34e83ced6461488b2fa"
+  };
+  const HK = window.HK, btn = document.getElementById("login");
+  if (!HK || !window.firebase || !btn) return;
+
+  // 두 기록 합치기: 문항마다 더 많이 푼 쪽을 쓰고, 오답 노트는 마지막에 틀린 문항만 남김
+  function merge(a, b) {
+    const res = Object.assign({}, (a && a.res) || {});
+    for (const [id, r] of Object.entries((b && b.res) || {})) {
+      if (!res[id] || (r.n || 0) > (res[id].n || 0)) res[id] = r;
+    }
+    const wrong = [...new Set([...((a && a.wrong) || []), ...((b && b.wrong) || [])])]
+      .filter(id => res[id] && res[id].ok === false);
+    return { res, wrong };
+  }
+
+  try { firebase.initializeApp(firebaseConfig); } catch (e) { console.warn(e); return; }
+  const auth = firebase.auth(), db = firebase.firestore();
+  auth.languageCode = "ko";
+  let ref = null, timer = null;
+
+  btn.hidden = false;
+  btn.onclick = async () => {
+    try {
+      if (auth.currentUser) { await auth.signOut(); return; }
+      const p = new firebase.auth.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: "select_account" });
+      try { await auth.signInWithPopup(p); }
+      catch (e) {
+        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await auth.signInWithRedirect(p);
+        else throw e;
+      }
+    } catch (e) { console.warn("로그인 실패", e); alert("로그인하지 못했어요. 잠시 뒤 다시 해 주세요."); }
+  };
+
+  HK.onSave = st => {
+    if (!ref) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const vals = Object.values(st.res);
+      ref.set({
+        res: st.res, wrong: st.wrong,
+        summary: { solved: vals.length, correct: vals.filter(r => r.ok).length, wrong: st.wrong.length },
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch(e => console.warn("저장 실패", e));
+    }, 800);
+  };
+
+  auth.onAuthStateChanged(async user => {
+    if (!user) { ref = null; HK.user = null; btn.textContent = "로그인"; HK.rerender(); return; }
+    btn.textContent = "로그아웃";
+    HK.user = user.displayName || user.email || "내";
+    ref = db.doc(`planner/${user.uid}/apps/hanneunggeom`);
+    try {
+      const snap = await ref.get();
+      const merged = merge(snap.exists ? snap.data() : null, HK.get());
+      HK.set(merged);
+      HK.onSave(merged);
+    } catch (e) { console.warn("불러오기 실패", e); HK.rerender(); }
+  });
+})();
