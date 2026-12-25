@@ -20,7 +20,10 @@
     }
     const wrong = [...new Set([...((a && a.wrong) || []), ...((b && b.wrong) || [])])]
       .filter(id => res[id] && res[id].ok === false);
-    return { res, wrong };
+    const card = Object.assign({}, (a && a.card) || {}, (b && b.card) || {});
+    const mock = Object.assign({}, (a && a.mock) || {});
+    for (const [k, m] of Object.entries((b && b.mock) || {})) if (!mock[k] || (m.best || 0) > (mock[k].best || 0)) mock[k] = m;
+    return { res, wrong, card, mock };
   }
 
   try { firebase.initializeApp(firebaseConfig); } catch (e) { console.warn(e); return; }
@@ -47,7 +50,7 @@
     timer = setTimeout(() => {
       const vals = Object.values(st.res);
       ref.set({
-        res: st.res, wrong: st.wrong,
+        res: st.res, wrong: st.wrong, card: st.card || {}, mock: st.mock || {},
         summary: { solved: vals.length, correct: vals.filter(r => r.ok).length, wrong: st.wrong.length },
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true }).catch(e => console.warn("저장 실패", e));

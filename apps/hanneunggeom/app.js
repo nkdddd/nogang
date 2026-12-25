@@ -17,6 +17,7 @@ const I={
  back:'<path d="M15 5l-7 7 7 7"/>',close:'<path d="M6 6l12 12M18 6 6 18"/>',chev:'<path d="m9 5 7 7-7 7"/>',
  shuf:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',play:'<path d="M7 4v16l13-8z"/>',
  redo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',cloud:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/>',
+ card:'<rect x="3" y="5" width="14" height="16" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v14"/><path d="M7 10h6M7 14h4"/>',
  yt:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>'
 };
 const ic=(k,f)=>`<svg viewBox="0 0 24 24" fill="${f?"currentColor":"none"}" stroke="currentColor" stroke-width="${f?0:2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
@@ -27,10 +28,13 @@ QS.forEach((q,i)=>{q.id=i;const r=(i*7+2)%5;const w=q.c.slice(1);const o=[];let 
 const unitQs=u=>QS.filter(q=>q.u===u).map(q=>q.id);
 const SETS=[0,1,2].map(s=>{const out=[];UNITS.forEach(U=>unitQs(U.id).forEach((id,i)=>{if(i%3===s)out.push(id)}));return out});
 const uOf=id=>UNITS.find(x=>x.id===QS[id].u);
+const CARD_L=(typeof CARDS!=="undefined"?CARDS:[]).map((c,i)=>Object.assign(c,{i,cnt:c.n.split("·").length,key:c.k+"|"+c.a})).sort((a,b)=>b.cnt-a.cnt||a.u-b.u);
+const cardsOf=u=>CARD_L.filter(c=>!u||c.u===u);
 
 const KEY="hk-sim-v1",LAST="hk-sim-last";
-let st={res:{},wrong:[]};
-try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.res)st=x}catch(e){}
+let st={res:{},wrong:[],card:{},mock:{}};
+try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.res)st=Object.assign(st,x)}catch(e){}
+st.card=st.card||{};st.mock=st.mock||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};window.HK?.onSave?.(st)};
 const getLast=()=>{try{return JSON.parse(localStorage.getItem(LAST)||"null")}catch(e){return null}};
 const setLast=z=>{try{z?localStorage.setItem(LAST,JSON.stringify({label:z.label,code:z.code,ids:z.ids,pos:z.pos})):localStorage.removeItem(LAST)}catch(e){}};
@@ -64,19 +68,20 @@ function closeSheet(){$("#sheet")?.remove()}
 function bar(){
  const v=view.v,q=v==="quiz"||v==="done";
  $("#bar").className="appbar"+(q?" quizbar":"");
- const titles={home:"한능검 심화",units:"단원 정리",sets:"실전 세트",wrong:"오답 노트",me:"내 정보"};
+ const titles={home:"한능검 심화",units:"단원 정리",sets:"실전 세트",wrong:"오답 노트",me:"내 정보",cards:"빈출 정답 카드"};
  let left="",title="",right="";
  if(v==="quiz"){left=`<button class="ib" data-a="quit" aria-label="그만 풀기">${ic("close")}</button>`;title=esc(view.label)}
  else if(v==="done"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="결과"}
  else if(v==="unit"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title=esc(UNITS.find(x=>x.id===view.u).name)}
+ else if(v==="cards"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title="빈출 정답 카드"}
  else{title=titles[v]||"한능검 심화";left=`<span style="width:8px"></span>`}
  if(!q){const u=window.HK?.user;right=`<button class="ib" data-tab="me" aria-label="내 정보"><span class="ava">${u?.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:u?esc((u.name||"나")[0]):ic("me")}</span></button>`}
  $("#barIn").innerHTML=left+`<h1>${title}</h1>`+right;
  const p=v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
  $("#bar").insertAdjacentHTML("beforeend",p);
- const tabV=v==="unit"?"units":v;
+ const tabV=v==="unit"?"units":v==="cards"?"home":v;
  $("#tabs").innerHTML=TABS.map(([k,l,i])=>`<button data-tab="${k}" ${tabV===k?'aria-current="page"':""}>${ic(i)}<span>${l}</span>${k==="wrong"&&st.wrong.length?`<em class="badge">${st.wrong.length}</em>`:""}</button>`).join("");
- const noTab=q||v==="unit";
+ const noTab=q||v==="unit"||v==="cards";
  $("#shell").className="shell "+(noTab?"noTab":"hasTab");
 }
 
@@ -92,7 +97,7 @@ function home(){
  <div class="quick">
   <button data-start="r10"><span class="qi">${ic("shuf")}</span>랜덤<br>10문제</button>
   <button data-start="w" ${st.wrong.length?"":"data-empty"}><span class="qi r">${ic("redo")}</span>틀린 문제<br>다시 풀기</button>
-  <button data-tab="sets"><span class="qi">${ic("test")}</span>실전<br>세트</button>
+  <button data-a="cards"><span class="qi">${ic("card")}</span>빈출 정답<br>카드</button>
  </div>
  <div class="sec">시대별 출제 비중</div>
  <div class="card"><b>근대와 일제강점기가 3분의 1이에요</b><div class="mut">최근 심화 7개 회차(75~81회) 350문항 기준</div>
@@ -114,13 +119,29 @@ function vids(u){
 }
 function unit(){
  const u=view.u,U=UNITS.find(x=>x.id===u),i=UNITS.indexOf(U),r=rate(unitQs(u)),tab=view.tab||"sum";
- const body=tab==="sum"?`<ul class="sum">${U.sum.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`
+ const body=tab==="sum"?U.sum.map(s=>s.startsWith("## ")?`<h3 class="sh">${esc(s.slice(3))}</h3>`:`<ul class="sum"><li>${esc(s)}</li></ul>`).join("")
+  :tab==="card"?cardList(u)
   :tab==="key"?`<div class="chips">${U.keys.map(k=>`<span>${esc(k)}</span>`).join("")}</div><div class="trap" style="margin-top:16px"><b>함정 주의</b>${esc(U.trap)}</div>`
   :vids(u);
  return `<div class="uhead"><span class="num" style="background:${COL[i]}">${U.id}</span><div><div class="mut">출제 비중 ${U.share} · ${r.n}문항</div><h2>${esc(U.name)}</h2></div></div>
- <div class="seg" role="group">${[["sum","핵심 정리"],["key","키워드·함정"],["vid","강의"]].map(([k,l])=>`<button data-seg="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>
+ <div class="seg" role="group">${[["sum","핵심 정리"],["card","빈출 정답"],["key","키워드·함정"],["vid","강의"]].map(([k,l])=>`<button data-seg="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>
  <div class="card">${body}</div>
  <div class="dock"><button class="btn pri" data-start="u${u}">${ic("play",1)} 이 단원 ${r.n}문항 풀기${r.d?` · 정답 ${r.ok}/${r.d}`:""}</button></div>`;
+}
+function cardList(u){
+ const L=cardsOf(u);
+ if(!L.length)return `<p class="mut" style="margin:0">이 단원은 16개 회차에서 2회 이상 정답이 된 사실이 없어요. 핵심 정리와 문제로 공부해 주세요.</p>`;
+ return `<p class="mut" style="margin:0 0 8px">66~81회 심화에서 두 번 이상 정답이 된 짝이에요.</p><div class="clist">${L.map(c=>`<div class="ci"><b>${esc(c.k)}</b><span>→ ${esc(c.a)}</span><small>${c.cnt}회 · ${esc(c.n)}회</small></div>`).join("")}</div>
+ <button class="btn pri" style="margin-top:14px" data-cards="${u}">${ic("card")} 이 단원 카드로 외우기</button>`;
+}
+function cards(){
+ const u=view.cu||0,L=cardsOf(u),k=L.filter(c=>st.card[c.key]).length;
+ if(view.i>=L.length)return `<div class="card" style="text-align:center"><h2 style="margin:6px 0">한 바퀴 다 봤어요</h2><p class="mut">${L.length}장 중 ${k}장을 안다고 표시했어요.</p><div class="row2"><button class="btn" data-a="cardre">처음부터</button><button class="btn pri" data-a="cardleft">모르는 카드만</button></div></div>`;
+ const c=L[view.i],U=UNITS.find(x=>x.id===c.u),f=view.flip;
+ return `<div class="chips cf">${[0,...new Set(CARD_L.map(c=>c.u))].sort((a,b)=>a-b).map(x=>`<button data-cu="${x}" aria-pressed="${u===x}">${x?esc(UNITS.find(y=>y.id===x).name.split("(")[0]):"전체 "+CARD_L.length}</button>`).join("")}</div>
+ <div class="qmeta"><span>${view.i+1} / ${L.length} · ${esc(U.name)}</span><span class="pt">아는 카드 ${k}</span></div>
+ <button class="fc ${f?"on":""}" data-a="flip"><small>${f?"정답":"이 대상의 단골 정답은?"}</small><b>${esc(f?c.a:c.k)}</b>${f?`<span class="mut">${esc(c.k)} · 기출 ${c.cnt}회 (${esc(c.n)}회)</span>`:`<span class="mut">눌러서 정답 보기</span>`}</button>
+ <div class="dock">${f?`<div class="row2"><button class="btn" data-know="0">다시 볼래요</button><button class="btn pri" data-know="1">알아요</button></div>`:`<button class="btn" data-a="flip">정답 보기</button>`}</div>`;
 }
 function sets(){
  return `<div class="sec">실제 시험처럼 선사부터 현대까지 시대순</div>
@@ -192,7 +213,7 @@ function done(){
 function render(){
  bar();
  const v=view.v;
- $("#app").innerHTML=v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="done"?done():home();
+ $("#app").innerHTML=v==="cards"?cards():v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="done"?done():home();
 }
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.closest("#sheet"))return;
@@ -200,10 +221,18 @@ document.addEventListener("click",e=>{
  if(d.tab)return go({v:d.tab},"tab");
  if(d.unit)return go({v:"unit",u:+d.unit,tab:"sum"},"push");
  if(d.seg){view.tab=d.seg;return upd()}
+ if(d.cards!==undefined)return go({v:"cards",cu:+d.cards,i:0,flip:false},"push");
+ if(d.cu!==undefined){view.cu=+d.cu;view.i=0;view.flip=false;return upd()}
+ if(d.know!==undefined){const L=cardsOf(view.cu||0),c=L[view.i];if(d.know==="1")st.card[c.key]=1;else delete st.card[c.key];save();
+  view.i++;if(view.left)while(view.i<L.length&&st.card[L[view.i].key])view.i++;view.flip=false;return upd()}
  if(d.start)return start(d.start);
  if(d.pick!==undefined)return pick(+d.pick);
  switch(d.a){
   case"next":return next();
+  case"cards":return go({v:"cards",cu:0,i:0,flip:false},"push");
+  case"flip":view.flip=!view.flip;return upd();
+  case"cardre":view.i=0;view.left=false;view.flip=false;return upd();
+  case"cardleft":{const L=cardsOf(view.cu||0);const j=L.findIndex(c=>!st.card[c.key]);if(j<0)return toast("모든 카드를 안다고 표시했어요");view.i=j;view.left=true;view.flip=false;return upd()}
   case"back":return back();
   case"home":return go({v:"home"},"tab");
   case"quit":{const z=view;if(z.pos===0&&z.pick===null){setLast(null);return back()}
@@ -216,7 +245,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(view.v!=="quiz")return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
 
-window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[]};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
+window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[],card:s.card||st.card||{},mock:s.mock||st.mock||{}};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
 try{history.replaceState({view},"")}catch(e){}
 render();
 }
