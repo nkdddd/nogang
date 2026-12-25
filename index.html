@@ -822,6 +822,7 @@
   .badge .b-emo{font-size:24px;line-height:1;}
   .badge .b-name{font-size:10.5px;font-weight:var(--fw-bold);color:var(--slate);line-height:1.25;}
   .toast-wrap{position:fixed;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:80;pointer-events:none;}
+  .toast-act{pointer-events:auto;margin-left:12px;border:none;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;font-weight:var(--fw-bold);padding:5px 11px;border-radius:999px;cursor:pointer}
   .toast{background:#1E2A4A;color:#fff;padding:11px 18px;border-radius:12px;font-weight:var(--fw-bold);font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:90%;animation:toastIn .22s ease;}
   .toast.good{background:#0E9F6E;} .toast.info{background:#6A58E6;} .toast.cheer{background:linear-gradient(135deg,#8E4EC6,#6A58E6);}
   @keyframes toastIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
@@ -920,7 +921,7 @@
   .tb-pill button:active{background:var(--surface);}
   .tb-pill svg{width:20px;height:20px;}
   #menuBtn{position:relative;}
-  #menuBtn.has-dot::after{content:"";position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px var(--surface2);}
+  #menuBtn.has-dot::after{content:"";position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 2px var(--surface2);}
   .badge-dot{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#E5484D;color:#fff;font-size:11px;font-weight:var(--fw-bold);vertical-align:1px;margin-left:4px;}
   .fam-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px;}
   .fam-card .av{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:var(--fw-bold);flex:0 0 auto;}
@@ -1457,10 +1458,8 @@
     <button id="payBar" class="paybar" onclick="openDrawer('allowance')" title="이번 주 용돈 · 눌러서 정산 보기"><div class="pb-top"><b class="pb-amt">₩ –</b></div></button>
     <span id="monHead" class="tb-mon"></span>
     <div class="tb-right">
-      <button id="chBtn" class="tb-ch" onclick="drawCharacter()" title="내 캐릭터" aria-label="내 캐릭터"><span>🥚</span></button>
-      <button class="tb-who" onclick="openMenu()" title="계정 · 메뉴"><span class="av" id="myAv">나</span><span id="myName">나</span></button>
+      <button class="tb-who" id="menuBtn" onclick="openMenu()" title="계정 · 메뉴" aria-label="메뉴"><span class="av" id="myAv">나</span><span id="myName">나</span></button>
       <div class="tb-pill">
-        <button title="메뉴" aria-label="메뉴" onclick="openMenu()" id="menuBtn"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
         <button title="학습 추가" aria-label="학습 추가" onclick="openTask(null, addDate())"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
     </div>
@@ -1646,11 +1645,13 @@ function migrateAllowance(a){
   return {a, changed};
 }
 const wonFmt=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
-function toast(msg,type){
+function toast(msg,type,act){
   const w=document.getElementById("toastWrap"); if(!w)return;
   const el=document.createElement("div"); el.className="toast"+(type?" "+type:""); el.textContent=msg;
+  if(act && act.fn){ const b=document.createElement("button"); b.className="toast-act"; b.textContent=act.label||"되돌리기";
+    b.onclick=()=>{ el.remove(); act.fn(); }; el.appendChild(b); }
   w.appendChild(el);
-  setTimeout(()=>{ el.style.transition="opacity .3s"; el.style.opacity="0"; setTimeout(()=>el.remove(),320); }, 2000);
+  setTimeout(()=>{ el.style.transition="opacity .3s"; el.style.opacity="0"; setTimeout(()=>el.remove(),320); }, act? 5000 : 2000);
 }
 const PRAISES=["기록했어요"];
 const TIPS=[
@@ -2235,13 +2236,6 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
   const {R, full}=ringsData(ts, actMin, goal);
   if(full && isToday && !state.viewingChild) ringMark(ds);
   const pct=goal>0? Math.min(100, Math.round(actMin/goal*100)) : 0;
-  const nx=null;   // 다음 할 일은 바로 아래 목록 첫 카드와 같아서 따로 보이지 않아요
-  let next="";
-  if(nx){ const su=subjById(nx.subjectId), m=methodByName(nx.method), tb=tbById(nx.textbookId);
-    next=`<div class="td-next"><small>다음 할 일</small>
-      <div class="td-nrow"><span class="subj-tag" style="background:${su?su.color:"#94A3B8"}">${esc(su?su.name:"과목")}</span>
-        <div class="td-nt"><b>${esc(nx.unit||(tb?tb.name:"")||(su?su.name:"학습"))}</b><small>${[tb?tb.name:"", m?m.name+(nx.episode?" "+nx.episode:""):"", (nx.plannedMin||0)+"분"].filter(Boolean).map(esc).join(" · ")}</small></div></div>
-      <div class="task-quick">${appBtnHTML(nx)||timerBtnHTML(nx)}<button class="done-btn" onclick="toggleDone('${nx.id}')">완료</button></div></div>`; }
   return `<div class="td-hero${full?" full":""}">
     <div class="td-row">
       <div class="td-min"><small>${isToday? "오늘 공부" : `${ds.slice(5).replace("-","/")} 공부`}${(()=>{ if(state.plans===null) loadPlans().then(()=>{ if(state.view==="day") render(); }); const x=nextExam(ds); return x? ` · <span class="td-dd">${esc(x.name)} ${x.dd?`D-${x.dd}`:"D-DAY"}</span>` : ""; })()}</small><b>${actMin}<span> / ${goal}분</span></b>
@@ -2250,7 +2244,8 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
     </div>
     <div class="bar-track"><div class="bar-fill" style="width:${pct}%;${goal>0&&actMin>=goal?"background:#0E9F6E":""}"></div></div>
     ${isToday? boostChipHTML() : ""}
-    <div class="td-meta"><span>완료 ${done}/${ts.length}</span><span>${full? "⭕ 세 링 완성!" : "📋 계획 · ⏱ 집중 · 🧠 한 줄 복기로 링을 채워요"}</span></div>
+    <div class="td-meta"><span>완료 ${done}/${ts.length}${(()=>{ const D=ts.filter(t=>t.done&&t.pureIn), pl=D.reduce((a,t)=>a+(Number(t.plannedMin)||0),0), pu=D.reduce((a,t)=>a+(Number(t.actualMin)||0),0);
+        return pl? ` · 순공률 <b title="완료할 때 적은 순공 시간 ÷ 계획 시간">${Math.round(pu/pl*100)}%</b>` : ""; })()}</span>${full? "<span>⭕ 세 링 완성!</span>" : ""}</div>
   </div>`;
 }
 // 🚀 오늘 카드 안 부스터 켜기 / 끄기 (학생) · 상태 보기 (부모)
@@ -2937,7 +2932,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-1";
+const APP_VER="2026.12.25-2";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -4896,18 +4891,14 @@ function renderRecord(){
     ${tile("💰","용돈","이번 주 정산","openDrawer('allowance')","t4")}</div>`;
   // ③ 4묶음 — 휴대폰은 하나씩 골라 보고, PC는 한꺼번에
   const G={
-    grow:[recRow("🐣","66일 공부 도전 · 내 캐릭터","지킨 날로 자라요 · 바꾸기 한 번","drawCharacter()"),
-      recRow("🏅","명예의 장","도전자 D-n · 명예의 전당 · 👍","drawHall('active')"),
+    grow:[recRow("🏅","명예의 장","도전자 D-n · 명예의 전당 · 👍","drawHall('active')"),
       recRow("🏆","이번 주 공부 순위","전체 · 우리 가족 · 앱이 잰 시간","drawRanks()"),
       recRow("🎖","나의 뱃지","처음 해 본 것 · 지킨 날 · 최고 기록","drawBadges()"),
       recRow("🌱","66일 습관","나만 보는 작은 약속","drawHabits()")],
     comm:[recRow("💬","가족 대화",isParent? "칭찬 · 응원 · 학습 피드백" : "부모님과 글 주고받기","drawChat()",state.chatUnread),
       isParent? recRow("🤝","자녀 친구 관리","친구 신청 승인 · 끊기","drawKidFriends()",state.friendPending) : recRow("🤝","친구 응원","친구 코드 · 👍","drawFriends()",state.friendPending),
       recRow("🔔","새 소식","대화 · 친구 · 응원 소식 모아 보기","drawNews()",newsTotal())],
-    anal:[recRow("✨","계획 도우미 (채팅)",isParent? "말로 계획 짜기 · 점검 · 🤖 AI 연결" : "말로 계획 짜기 · 범위 점검 · 분량 맞추기","openAssist()"),
-      recRow("🔎","학습 점검",isParent? "완료한 학습 확인 · ✓ △ ✗ · 한마디" : "점검 결과 · 부모님 확인 · 🧠 AI 점검","drawMgrCheck()"),
-      recRow("📘","계획표","시험 대비 · 학습 포트폴리오 · 날짜별 자동 배치","state.planView='plans';setTab('plan',true);setView('plans')"),
-      recRow("🗓","주간 시간표","요일마다 고정된 학원 · 과외 · 자습 시간","state.planView='tt';setTab('plan',true);setView('tt')"),
+    anal:[recRow("🔎","학습 점검",isParent? "완료한 학습 확인 · ✓ △ ✗ · 한마디" : "점검 결과 · 부모님 확인 · 🧠 AI 점검","drawMgrCheck()"),
       recRow("❓","질문 · 도움이 필요한 부분","공부 끝낼 때 적은 질문 모아 보기","drawHelpList()"),
       recRow("📊","학습 대시보드","전체 누적 · 이행률 · 과목별 시간","openDrawer('dash')"),
       recRow("📋","주간 마감 리포트","이번 주 돌아보기 · 부족한 과목","drawWeekReport()"),
@@ -4940,14 +4931,10 @@ function openMenu(){
     ${isParent?`<div class="r-sec">자녀 플래너</div>
       ${state.viewingChild? hubItem("🏠","내 플래너로 돌아가기","", "backToSelf()") : ""}
       ${kids || `<div style="font-size:12.5px;color:#8F8D9B;margin:0 2px 8px">아직 연결된 자녀가 없어요. 아래 <b>가족 연결</b>에서 자녀의 이메일로 신청하세요.</div>`}`:""}
-    ${hubItem("🔔","새 소식"+commDot(newsTotal()),"가족 대화 · 친구 · 응원 · 가족 연결 소식을 한곳에서","drawNews()")}
-    <div class="r-sec">💬 소통</div>
-    ${hubItem("💬","가족 대화"+commDot(state.chatUnread), isParent?"자녀와 글 · 응원 주고받기":"부모님과 글 주고받기","drawChat()")}
-    ${isParent? hubItem("🤝","자녀 친구 관리"+commDot(state.friendPending),"친구 신청 승인 · 끊기","drawKidFriends()") : hubItem("🤝","친구 응원"+commDot(state.friendPending),"친구 코드 · 👍 응원","drawFriends()")}
+    ${hubItem("💬","가족 대화"+commDot(state.chatUnread), "새 소식 · 친구 응원은 기록 → 가족","drawChat()")}
     <div class="r-sec">관리</div>
-    ${isParent? hubItem("🤖","AI 관리","API 키 · 자녀 허용 · 하루 사용 횟수","closeDrawer();openAiTab()") : ""}
     ${hubItem("👨‍👩‍👧", "가족 연결"+(state.familyPending?` <span class="badge-dot">${state.familyPending}</span>`:""), isParent?"자녀에게 연결 신청 · 받은 신청 승인":"부모님께 연결 신청 · 받은 신청 승인","drawFamily()")}
-    ${isParent? hubItem("📈","자녀 관리","리포트 · 다이어리 · 지킨 날 확인 · 자녀 계정","drawManage()") : hubItem("🐣","내 캐릭터 · 성장","66일 공부 도전 · 명예의 장 · 순위 · 뱃지","drawManage()")}
+    ${isParent? hubItem("📈","자녀 관리","리포트 · 다이어리 · 지킨 날 확인 · 자녀 계정","drawManage()") : ""}
     ${isParent? hubItem("🔔","용돈 알림","자녀가 이번 주를 종료하면 · 푸시 · 이메일","drawNotify()") : ""}
     ${hubItem("⚙️","설정","계정 · 목표시간 · 방학 · 과목/교재 · 템플릿","openDrawer('settings')")}
     ${hubItem("🔗","학습앱 인정 시간","천문장 · 영단어 · 문법 환산과 상한","drawExtApps()")}
@@ -5849,7 +5836,6 @@ function renderDay(){
         <h2>${isToday? (undoneCount>0? `오늘 남은 학습 ${undoneCount}개` : (ts.length? "오늘 학습 모두 완료" : "오늘의 학습"))
                      : `${ds.slice(5).replace("-",".")} 학습 ${ts.length}개`}</h2>
         <div class="dl-actions">
-          <button class="rollover-btn" onclick="openAssist()">✨ 도우미</button>
           ${state.profile.role==="parent" && state.viewingChild? `<button class="rollover-btn" onclick="drawMgrCheck('${ds}')">🔎 점검</button>` : ""}
           ${undoneCount>0?`<button class="rollover-btn" onclick="rolloverIncomplete()">↪ 미완료 ${undoneCount} 내일로</button>`:""}
         </div>
@@ -5859,7 +5845,7 @@ function renderDay(){
       <button class="add-task-btn" onclick="openTask(null,'${ds}')">+ 학습 추가</button>
       ${isToday? habitTodayHTML() : ""}
       ${weakHintHTML()}
-      ${todayDiaryHTML(ds)}
+      ${isToday? todayDiaryHTML(ds) : ""}
     </section>
   </div>`;
 }
@@ -6137,11 +6123,20 @@ async function finishTask(t, extra){
   // 원탭 완료: 타이머로 잰 시간 → 적어 둔 시간 → 계획 시간 순으로 기록
   const actualMin=extra.actualMin!=null? extra.actualMin : (Number(t.actualMin)||Math.max(Number(t.timerMin)||0, Number(t.plannedMin)||0));
   const saved={...t, ...extra, done:true, actualMin, creditRate:cr.rate, checkedAt:Date.now(), appLinked:taskApp(t)};
+  const prev={...t}, hadRv=new Set(state.tasks.filter(x=>String(x.id).startsWith(`rv-${t.id}-`)).map(x=>x.id));
   state.justDone=t.id; setTimeout(()=>{ state.justDone=null; },900);
   await saveTask(saved);
   autoReviewAfter(saved).catch(e=>console.warn("자동 복습", e));
   const left=state.tasks.filter(x=>x.date===t.date && !x.done && x.id!==t.id).length;
-  toast(`완료 · ${actualMin}분${extra.doneStars!=null?` · 이행 ${starsTxt(extra.doneStars)}`:""}${left? ` · 남은 학습 ${left}개` : " · 오늘 계획 끝! 수고했어요"}`,"good");
+  toast(`완료 · 순공 ${actualMin}분${left? ` · 남은 ${left}개` : " · 오늘 계획 끝!"}`,"good", {label:"되돌리기", fn:()=>undoDone(prev, hadRv)});
+}
+// ↩ 잘못 누른 완료 되돌리기 (5초 안) — 완료 때 자동으로 넣은 복습도 같이 빼요
+async function undoDone(prev, hadRv){
+  try{
+    await saveTask({...prev, done:false});
+    for(const x of state.tasks.filter(x=>String(x.id).startsWith(`rv-${prev.id}-`) && !x.done && !(hadRv||new Set()).has(x.id))) await deleteTaskDoc(x.id);
+    toast("완료를 되돌렸어요","info");
+  }catch(e){ console.warn(e); toast("되돌리지 못했어요. 다시 시도해 주세요","info"); }
 }
 
 function openReviewSuggest(id){
