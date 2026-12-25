@@ -66,12 +66,15 @@ function closeSheet(){$("#sheet")?.remove()}
 
 /* 위쪽 바와 탭 */
 function bar(){
- const v=view.v,q=v==="quiz"||v==="done"||v==="mock"||v==="mockdone";
+ const v=view.v,q=v==="quiz"||v==="done"||v==="mock"||v==="mockdone"||v==="tlq"||v==="tldone";
  $("#bar").className="appbar"+(q?" quizbar":"");
  const titles={home:"한능검 심화",units:"단원 정리",sets:"실전",wrong:"오답 노트",me:"내 정보",cards:"빈출 정답 카드"};
  let left="",title="",right="";
  if(v==="quiz"){left=`<button class="ib" data-a="quit" aria-label="그만 풀기">${ic("close")}</button>`;title=esc(view.label)}
  else if(v==="mock"){left=`<button class="ib" data-a="mquit" aria-label="그만 풀기">${ic("close")}</button>`;title="모의고사";right=`<span class="tm" id="mt">${mClock(mLeft(view))}</span>`}
+ else if(v==="tlq"){left=`<button class="ib" data-a="back" aria-label="그만 풀기">${ic("close")}</button>`;title="연표 훈련"}
+ else if(v==="tldone"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="연표 훈련 결과"}
+ else if(v==="tl"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title="연표"}
  else if(v==="mockdone"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="모의고사 결과"}
  else if(v==="done"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="결과"}
  else if(v==="unit"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title=esc(UNITS.find(x=>x.id===view.u).name)}
@@ -79,11 +82,11 @@ function bar(){
  else{title=titles[v]||"한능검 심화";left=`<span style="width:8px"></span>`}
  if(!q){const u=window.HK?.user;right=`<button class="ib" data-tab="me" aria-label="내 정보"><span class="ava">${u?.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:u?esc((u.name||"나")[0]):ic("me")}</span></button>`}
  $("#barIn").innerHTML=left+`<h1>${title}</h1>`+right;
- const p=v==="mock"?`<div class="prog"><i style="width:${Math.round(view.a.filter(x=>x!==null).length/view.ids.length*100)}%"></i></div>`:v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
+ const p=v==="tlq"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.qs.length*100)}%"></i></div>`:v==="mock"?`<div class="prog"><i style="width:${Math.round(view.a.filter(x=>x!==null).length/view.ids.length*100)}%"></i></div>`:v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
  $("#bar").insertAdjacentHTML("beforeend",p);
- const tabV=v==="unit"?"units":v==="cards"?"home":v;
+ const tabV=v==="tl"?"sets":v==="unit"?"units":v==="cards"?"home":v;
  $("#tabs").innerHTML=TABS.map(([k,l,i])=>`<button data-tab="${k}" ${tabV===k?'aria-current="page"':""}>${ic(i)}<span>${l}</span>${k==="wrong"&&st.wrong.length?`<em class="badge">${st.wrong.length}</em>`:""}</button>`).join("");
- const noTab=q||v==="unit"||v==="cards";
+ const noTab=q||v==="unit"||v==="cards"||v==="tl";
  $("#shell").className="shell "+(noTab?"noTab":"hasTab");
 }
 
@@ -149,6 +152,8 @@ function sets(){
  const m=st.mock.m50,g=getMock(),gl=g?mLeft(g):0;
  return `<div class="sec">실제 시험처럼 50문항 · 80분</div>
  <div class="card mk"><b>실전 모의고사</b><p class="mut">단원 비중대로 50문항을 골라 80분 안에 풀어요. 끝나면 100점 만점 점수와 급수(70점 이상 2급)를 알려 줘요.</p>${m?`<p class="mk-s">최고 ${m.best}점 · 최근 ${m.last}점 (${grade(m.last)}) · ${m.n}회 응시</p>`:""}${gl?`<button class="btn pri" data-a="mresume">${ic("play",1)} 이어 풀기 · 남은 시간 ${Math.ceil(gl/60000)}분</button><div style="height:8px"></div><button class="btn" data-a="mock">새로 시작</button>`:`<button class="btn pri" data-a="mock">${ic("play",1)} 모의고사 시작</button>`}</div>
+ <div class="sec">시기 판단 연습</div>
+ <div class="card mk"><b>연표 훈련</b><p class="mut">두 사건 사이에 일어난 일을 고르는 문제를 연표 ${TLS.length}개 사건에서 새로 만들어요. 실제 시험에서 자주 나오는 유형이에요.</p>${st.mock.tl?`<p class="mk-s">최고 ${st.mock.tl.best}/10 · ${st.mock.tl.n}회 연습</p>`:""}<div class="row2"><button class="btn pri" data-a="tlstart">10문제 풀기</button><button class="btn" data-a="tlview">연표 보기</button></div></div>
  <div class="sec">실제 시험처럼 선사부터 현대까지 시대순</div>
  <div class="list">${SETS.map((s,i)=>{const r=rate(s);return `<button class="li" data-start="s${i}"><span class="num" style="background:var(--g)">${i+1}</span><span class="t"><b>실전 세트 ${i+1}</b><small>${s.length}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${Math.round(r.ok/r.n*100)}%"></i></span></span>${ic("chev")}</button>`}).join("")}
  <button class="li" data-start="r20"><span class="num" style="background:var(--r)">${ic("shuf")}</span><span class="t"><b>랜덤 모의 20문항</b><small>모든 단원에서 무작위로 골라요</small></span>${ic("chev")}</button></div>
@@ -215,6 +220,42 @@ function done(){
  ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${q.ans+1}번 · ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
 }
 
+/* 연표 훈련: 사이 시기 문제 */
+const TLS=typeof TL!=="undefined"?TL:[];
+const yStr=y=>y<0?"기원전 "+(-y)+"년":y+"년";
+const rnd=n=>Math.floor(Math.random()*n);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function tlMake(){
+ const n=TLS.length;let i,j;do{i=rnd(n-2);j=i+2+rnd(5)}while(j>=n);
+ const x=i+1+rnd(j-i-1);let lo=Math.max(0,i-8),hi=Math.min(n-1,j+8);
+ let pool=[];for(let k=lo;k<=hi;k++)if(k<i||k>j)pool.push(k);
+ while(pool.length<4){lo=Math.max(0,lo-4);hi=Math.min(n-1,hi+4);pool=[];for(let k=lo;k<=hi;k++)if(k<i||k>j)pool.push(k)}
+ const opts=shuf([x,...shuf(pool).slice(0,4)]);
+ return {a:i,b:j,x,o:opts,ans:opts.indexOf(x)};
+}
+function tlStart(){go({v:"tlq",qs:Array.from({length:10},tlMake),pos:0,pick:null,ok:0},"push")}
+function tlq(){
+ const z=view,q=z.qs[z.pos],pk=z.pick,A=TLS[q.a],B=TLS[q.b];
+ const ch=q.o.map((k,m)=>{let cls="";if(pk!==null){if(m===q.ans)cls="ok";else if(m===pk)cls="no"}return `<button class="choice ${cls}" data-tlpick="${m}" ${pk!==null?"disabled":""}><b>${m+1}</b><span>${esc(TLS[k].t)}.${pk!==null?` <small class="mut">(${yStr(TLS[k].y)})</small>`:""}</span></button>`}).join("");
+ const ok=pk===q.ans;
+ const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+(q.ans+1)+"번"}</strong><p>${esc(TLS[q.x].t)}(${yStr(TLS[q.x].y)})만 ${yStr(A.y)}과 ${yStr(B.y)} 사이에 있어요. 선지마다 괄호 안의 연도를 확인해 보세요.</p></div>`;
+ return `<div class="qmeta"><span>${z.pos+1} / ${z.qs.length} · 시기 판단</span><span class="pt">맞힌 ${z.ok}</span></div>
+ <p class="q">(가) 시기에 있었던 사실로 옳은 것은?</p><div class="data">${esc(A.t)} (${yStr(A.y)})\n↓\n(가)\n↓\n${esc(B.t)} (${yStr(B.y)})</div><div class="choices">${ch}</div>${exp}
+ <div class="dock">${pk===null?`<button class="btn" disabled>답을 골라 주세요</button>`:`<button class="btn pri" data-a="tlnext">${z.pos+1<z.qs.length?"다음 문제":"결과 보기"}</button>`}</div>`;
+}
+function tldone(){
+ const z=view,m=st.mock.tl||{};
+ return `<div class="card" style="text-align:center"><div class="mut">연표 훈련 10문제</div><div style="font-size:44px;font-weight:800;margin:14px 0 4px">${z.ok} / 10</div>
+ <p class="mut" style="margin:0 0 16px">최고 기록 ${m.best||0}개 · ${m.n||0}회 연습${z.ok<7?" · 연표 보기에서 시대별 순서를 한 번 훑어보세요":""}</p>
+ <button class="btn pri" data-a="tlstart">새 10문제</button><div style="height:10px"></div><div class="row2"><button class="btn" data-a="tlview">연표 보기</button><button class="btn" data-a="home">홈으로</button></div></div>`;
+}
+function tlview(){
+ const u=view.tu||0,L=TLS.filter(e=>!u||e.u===u);
+ return `<div class="chips cf">${[0,...UNITS.filter(U=>TLS.some(e=>e.u===U.id)).map(U=>U.id)].map(x=>`<button data-tu="${x}" aria-pressed="${u===x}">${x?esc(UNITS.find(y=>y.id===x).name.split("(")[0]):"전체 "+TLS.length}</button>`).join("")}</div>
+ <div class="card tlv">${L.map((e,i)=>`${i===0||L[i-1].u!==e.u?`<h3 class="sh">${esc(UNITS.find(y=>y.id===e.u).name)}</h3>`:""}<div class="tr"><b>${yStr(e.y)}</b><span>${esc(e.t)}</span></div>`).join("")}</div>
+ <div class="dock"><button class="btn pri" data-a="tlstart">사이 시기 10문제 풀기</button></div>`;
+}
+
 /* 모의고사 50문항 · 80분 */
 const MK="hk-sim-mock",MCNT=[3,4,3,7,4,5,7,9,5,3],MLIM=80*60*1000;
 const getMock=()=>{try{return JSON.parse(localStorage.getItem(MK)||"null")}catch(e){return null}};
@@ -269,7 +310,7 @@ setInterval(()=>{if(view.v!=="mock")return;const l=mLeft(view),t=$("#mt");if(t){
 function render(){
  bar();
  const v=view.v;
- $("#app").innerHTML=v==="cards"?cards():v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="mock"?mock():v==="mockdone"?mockdone():v==="done"?done():home();
+ $("#app").innerHTML=v==="cards"?cards():v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="mock"?mock():v==="tlq"?tlq():v==="tldone"?tldone():v==="tl"?tlview():v==="mockdone"?mockdone():v==="done"?done():home();
 }
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.closest("#sheet"))return;
@@ -284,10 +325,15 @@ document.addEventListener("click",e=>{
  if(d.start)return start(d.start);
  if(d.pick!==undefined)return pick(+d.pick);
  if(d.mpick!==undefined){view.a[view.pos]=+d.mpick;setMock(view);if(view.pos+1<view.ids.length){view.pos++;setMock(view);upd();window.scrollTo(0,0)}else upd();return}
+ if(d.tlpick!==undefined){const z=view;if(z.pick!==null)return;z.pick=+d.tlpick;if(z.pick===z.qs[z.pos].ans)z.ok++;else navigator.vibrate?.(40);upd();requestAnimationFrame(()=>$(".exp")?.scrollIntoView({behavior:"smooth",block:"nearest"}));return}
+ if(d.tu!==undefined){view.tu=+d.tu;return upd()}
  if(d.mgo!==undefined){view.pos=+d.mgo;setMock(view);upd();window.scrollTo(0,0);return}
  switch(d.a){
   case"next":return next();
   case"mock":return mockStart(false);
+  case"tlstart":return tlStart();
+  case"tlview":return go({v:"tl",tu:0},"push");
+  case"tlnext":{const z=view;if(z.pos+1<z.qs.length){z.pos++;z.pick=null;upd();window.scrollTo(0,0);return}const m=st.mock.tl||{best:0,n:0};st.mock.tl={best:Math.max(m.best||0,z.ok),last:z.ok,n:(m.n||0)+1,at:Date.now()};save();return go({v:"tldone",ok:z.ok})}
   case"mresume":return mockStart(true);
   case"mprev":if(view.pos>0){view.pos--;setMock(view);upd();window.scrollTo(0,0)}return;
   case"mnext":if(view.pos+1<view.ids.length){view.pos++;setMock(view);upd();window.scrollTo(0,0)}return;
