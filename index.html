@@ -2933,7 +2933,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-3";
+const APP_VER="2026.12.25-4";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3696,7 +3696,7 @@ async function drawArchive(targetUid, targetName){
     return `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:9px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
         <b style="font-size:13.5px">${w.label}</b>
-        ${i===0?`<span class="verify-tag" style="background:#EFECFD;color:#4B3FA6;border:1px solid #DED8FB">이번 주</span>`:""}
+        ${w.wid===weekIdOf(fmt(new Date()))?`<span class="verify-tag" style="background:#EFECFD;color:#4B3FA6;border:1px solid #DED8FB">이번 주</span>`:w.wid>weekIdOf(fmt(new Date()))?`<span class="verify-tag">예정</span>`:""}
         ${w.wid===best.wid&&weeks.length>1?`<span class="verify-tag" style="background:#FFF7E8;color:#8A6516;border:1px solid #F5DFA6">🏅 최고 기록</span>`:""}
         <span style="margin-left:auto;font-size:12.5px;color:#64748B"><b style="color:#1E2A4A">${hmFmt(w.min)}</b> · ${w.done}/${w.planned} (${ip}%) · ${w.dayCount}일</span>
       </div>
