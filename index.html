@@ -383,6 +383,18 @@
 
   /* 파트너 몬스터 */
   .carry-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+  .td-chal{display:block;width:100%;text-align:left;margin:8px 0 2px;border:1.5px solid #FDE2C4;background:#FFF8F0;border-radius:12px;padding:7px 10px;font:inherit;font-size:12.5px;font-weight:700;color:#9A4A0B;cursor:pointer}
+  .td-chal.new{border-style:dashed;text-align:center;color:#C2410C}
+  .td-chal b{color:#C2410C;margin-left:2px}.td-chal i{display:block;height:5px;border-radius:99px;background:#FDE7D0;margin-top:5px;overflow:hidden}
+  .td-chal i em{display:block;height:100%;background:linear-gradient(90deg,#F59E0B,#EA580C);border-radius:99px}
+  .td-chal.won{border-color:#BBF7D0;background:#F0FDF4;color:#15803D}.td-chal.won b{color:#15803D}.td-chal.won i em{background:#22C55E}
+  .gl-row{display:flex;gap:6px;flex-wrap:wrap}.gl-b{flex:1;min-width:70px;border:1.5px solid #E2E8F0;background:#fff;border-radius:12px;padding:10px 6px;font:inherit;font-size:13.5px;font-weight:700;color:#64748B;cursor:pointer}
+  .gl-b.on{border-color:#EA580C;background:#FFF1E6;color:#C2410C}
+  .aw-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}.aw-grid div{background:#F7F6FE;border-radius:12px;padding:9px 4px;text-align:center}
+  .aw-grid b{display:block;font-size:15px}.aw-grid small{font-size:11px;color:#64748B}
+  .aw-list{display:flex;flex-direction:column;gap:6px}.aw-item{display:flex;gap:10px;align-items:center;border:1.5px solid #FDE68A;background:#FFFBEB;border-radius:12px;padding:9px 12px;animation:celebIn .45s both}
+  .aw-item>span{font-size:26px}.aw-item b{display:block;font-size:14px}.aw-item small{color:#78716C;font-size:12px}
+  .pr-msg{background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;color:#166534;line-height:1.5}
   .cp-quick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0 8px}
   .cp-quick button{border:1.5px solid #DCD6F7;background:#F7F6FE;color:#4B3FA6;border-radius:12px;padding:10px 14px;font:inherit;font-size:13.5px;font-weight:var(--fw-bold);cursor:pointer}
   .empty small{display:block;margin-top:4px;color:#94A3B8;font-size:12px}
@@ -2272,6 +2284,7 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
       <div class="td-rings">${R.map(r=>`<div>${ringSvg(r.v,r.c,r.emo)}<small>${r.name}</small></div>`).join("")}</div>
     </div>
     <div class="bar-track"><div class="bar-fill" style="width:${pct}%;${goal>0&&actMin>=goal?"background:#0E9F6E":""}"></div></div>
+    ${isToday? goalChipHTML() : ""}
     ${isToday? boostChipHTML() : ""}
     <div class="td-meta"><span>완료 ${done}/${ts.length}${(()=>{ const D=ts.filter(t=>t.done&&t.pureIn), pl=D.reduce((a,t)=>a+(Number(t.plannedMin)||0),0), pu=D.reduce((a,t)=>a+(Number(t.actualMin)||0),0);
         return pl? ` · 순공률 <b title="완료할 때 적은 순공 시간 ÷ 계획 시간">${Math.round(pu/pl*100)}%</b>` : ""; })()}</span>${full? "<span>⭕ 세 링 완성!</span>" : ""}</div>
@@ -2961,7 +2974,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-6";
+const APP_VER="2026.12.25-7";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -4254,7 +4267,7 @@ function boot(){
     state.viewingChild=false;
     try{ await loadChildren(); }catch(e){ console.error("자녀 로드 실패", e); }
     showApp(true);
-    checkFamilyRequests().then(async()=>{ await refreshCommBadge(); await checkNewCheers(); await hallCheckLikes(); newsAnnounce(); });
+    checkFamilyRequests().then(async()=>{ await refreshCommBadge(); await checkNewCheers(); checkPraise(); await hallCheckLikes(); newsAnnounce(); });
     setTimeout(rankPublishSoon, 3000);
     setTimeout(()=>{ loadCharTotals().then(()=>{ hallSync(); }); }, 3500);
     focusLoad();
@@ -5851,6 +5864,7 @@ function renderDay(){
 
   let rows="";
   const tot=monReady();
+  if(isToday) loadWeekGoal();
   state._firstUndone= isToday && !state.viewingChild? ((ts.find(t=>!t.done && !taskApp(t))||{}).id||null) : null;
   if(ts.length===0){
     rows=`<div class="empty">${isToday?"오늘":"이날"} 계획한 학습이 없어요.
@@ -6178,6 +6192,129 @@ async function finishTask(t, extra){
   }
   streakBump(saved);
 }
+/* 📊 한 주 기록 (지킨 날 · 순공 · 완료) — 할 일 목록에서 바로 셈 */
+function weekStatsOf(T, days){
+  const W=T.filter(t=>days.includes(t.date)), by={};
+  W.forEach(t=>{ (by[t.date]=by[t.date]||[]).push(t); });
+  const kept=Object.values(by).filter(L=>L.length && L.every(t=>t.done)).length;
+  const D=W.filter(t=>t.done);
+  return {kept, planDays:Object.keys(by).length, planned:W.length, done:D.length,
+    min:D.reduce((a,t)=>a+(Number(t.actualMin)||0),0), timer:D.reduce((a,t)=>a+(Number(t.timerMin)||0),0),
+    days:new Set(D.map(t=>t.date)).size};
+}
+function weekTasksNow(){   // 최근 4주 + 지금 보고 있는 할 일
+  const m={}, R=state.recentTasks;
+  if(R && R.uid===state.ownerUid) R.list.forEach(t=>{ if(t.id) m[t.id]=t; });
+  state.tasks.forEach(t=>{ m[t.id]=t; });
+  return Object.values(m);
+}
+/* 🏁 나의 도전: 아이가 이번 주 목표를 스스로 정해요 (planner/{uid}/weekGoals/{토요일})
+ *  - ⭐ 계획 다 지킨 날 N일 · ⏱ 순공 N시간 중 하나 · 이루면 축하 + 🏅 도전 성공 배지(주마다 하나) */
+const GOAL_KINDS={kept:{emo:"⭐", name:"계획 다 지킨 날", unit:"일", opts:[3,4,5,6]}, min:{emo:"⏱", name:"순공 시간", unit:"시간", opts:[5,8,10,15]}};
+const goalWeek=()=>allowanceWeekDays(new Date());
+async function loadWeekGoal(){
+  const uid=state.ownerUid, wk=goalWeek()[6];
+  if(state.weekGoal && state.weekGoal.uid===uid && state.weekGoal.wk===wk) return;
+  state.weekGoal={uid, wk, g:null, wins:0};
+  try{
+    const [d, all]=await Promise.all([plannerRef().collection("weekGoals").doc(wk).get(), plannerRef().collection("weekGoals").where("won","==",true).get()]);
+    if(uid!==state.ownerUid) return;
+    state.weekGoal={uid, wk, g:d.exists? d.data() : null, wins:all.size};
+    if(state.tab==="todo") render();
+  }catch(e){ console.warn("나의 도전", e); }
+}
+function goalProgress(g){
+  const st=weekStatsOf(weekTasksNow(), goalWeek());
+  const cur=g.kind==="min"? Math.floor(st.min/60*10)/10 : st.kept;
+  return {cur, pct:Math.min(100, Math.round(cur/g.target*100)), won:cur>=g.target, st};
+}
+function goalChipHTML(){
+  const W=state.weekGoal; if(!W || W.uid!==state.ownerUid) return "";
+  const kid=!state.viewingChild && state.profile.role!=="parent";
+  if(!W.g) return kid? `<button class="td-chal new" onclick="drawWeekGoal()">🏁 이번 주 나의 도전 정하기 ›</button>` : "";
+  const K=GOAL_KINDS[W.g.kind]||GOAL_KINDS.kept, P=goalProgress(W.g);
+  if(P.won && !W.g.won && kid) setTimeout(goalWon, 300);
+  return `<button class="td-chal${P.won?" won":""}" onclick="${kid?"drawWeekGoal()":""}"><span>${P.won?"🏅":"🏁"} 나의 도전 · ${K.emo} ${K.name} <b>${P.won? `${W.g.target}${K.unit} 달성!` : `${P.cur}/${W.g.target}${K.unit}`}</b></span>
+    <i><em style="width:${P.pct}%"></em></i></button>`;
+}
+async function goalWon(){
+  const W=state.weekGoal; if(!W || !W.g || W.g.won) return;
+  W.g.won=true; W.wins++;
+  try{ await plannerRef().collection("weekGoals").doc(W.wk).set({won:true, wonAt:Date.now()},{merge:true}); }catch(_){}
+  sfx("evolve"); celebrate("🏅 도전 성공!", `이번 주 목표를 해냈어요 · 지금까지 ${W.wins}번`); render();
+}
+function drawWeekGoal(){
+  const W=state.weekGoal||{}, g=W.g, D=state._goalDraft||(g? {kind:g.kind, target:g.target} : {kind:"kept", target:4});
+  state._goalDraft=D;
+  const K=GOAL_KINDS[D.kind];
+  hubShell("🏁 이번 주 나의 도전", `
+    <div style="font-size:13px;color:#64748B;line-height:1.55;margin-bottom:12px">이번 주(${weekLabelOf(goalWeek())})에 해 볼 목표를 <b>내가</b> 정해요. 이루면 🏅 배지를 받아요.${W.wins?` <br>지금까지 도전 성공 <b>${W.wins}번</b>`:""}</div>
+    <div class="section-lbl">무엇에 도전할까요?</div>
+    <div class="gl-row">${Object.entries(GOAL_KINDS).map(([k,v])=>`<button class="gl-b${D.kind===k?" on":""}" onclick="state._goalDraft={kind:'${k}',target:${v.opts[1]}};drawWeekGoal()">${v.emo} ${v.name}</button>`).join("")}</div>
+    <div class="section-lbl" style="margin-top:12px">얼마나?</div>
+    <div class="gl-row">${K.opts.map(n=>`<button class="gl-b${D.target===n?" on":""}" onclick="state._goalDraft.target=${n};drawWeekGoal()">${n}${K.unit}</button>`).join("")}</div>
+    ${g? `<div class="cd-note" style="margin-top:12px">지금 ${GOAL_KINDS[g.kind].emo} ${goalProgress(g).cur}/${g.target}${GOAL_KINDS[g.kind].unit}${g.won?" · 🏅 성공!":""}</div>` : ""}
+    <button class="add-btn" style="width:100%;margin-top:14px" onclick="saveWeekGoal()">${g?"목표 바꾸기":"이걸로 도전!"}</button>`);
+}
+async function saveWeekGoal(){
+  const D=state._goalDraft, W=state.weekGoal; if(!D || !W) return;
+  const g={kind:D.kind, target:D.target, setAt:Date.now(), won:false};
+  try{ await plannerRef().collection("weekGoals").doc(W.wk).set(g); }catch(e){ toast("저장하지 못했어요","info"); return; }
+  W.g=g; state._goalDraft=null; closeDrawer(); sfx("ok"); toast("🏁 도전 시작! 할 수 있어요","good"); render();
+}
+/* 🏆 이번 주 시상식: 🏁 종료하면 상장 화면 · 받은 상은 용돈 요청에 담겨 부모님께 가요 */
+function weekAwards(st, goal){
+  const A=[];
+  if(st.planDays>=3 && st.kept===st.planDays) A.push(["🌟","완벽한 한 주","계획한 날을 모두 지켰어요"]);
+  else if(st.kept>=3) A.push(["⭐","약속 지킴상",`계획을 다 지킨 날 ${st.kept}일`]);
+  if(st.days>=5) A.push(["🔥","꾸준상",`${st.days}일 동안 공부했어요`]);
+  if(st.min>=600) A.push(["⏱","집중왕",`순공 ${hmFmt(st.min)}`]);
+  if(st.timer>=180) A.push(["⏲","타이머 장인",`타이머로 ${hmFmt(st.timer)} 쟀어요`]);
+  if(goal && goal.won) A.push(["🏅","도전 성공상",`${GOAL_KINDS[goal.kind].emo} ${goal.target}${GOAL_KINDS[goal.kind].unit} 목표 달성`]);
+  if(!A.length && st.done) A.push(["🌱","첫걸음상",`학습 ${st.done}개 완료 · 다음 주엔 더!`]);
+  return A.map(([e,n,d])=>({e,n,d}));
+}
+function awardShow(label, st, awards, amt){
+  sfx("drumroll"); setTimeout(()=>sfx("victory"), 1100);
+  popupHTML(`🏆 ${esc(label)} 시상식`, `
+    <div class="aw-grid"><div><b>${st.kept}</b><small>⭐ 지킨 날</small></div><div><b>${st.done}/${st.planned}</b><small>✅ 완료</small></div><div><b>${hmFmt(st.min)}</b><small>⏱ 순공</small></div><div><b>${wonFmt(amt)}</b><small>💰 용돈</small></div></div>
+    <div class="aw-list">${awards.map((a,i)=>`<div class="aw-item" style="animation-delay:${1.1+i*.25}s"><span>${a.e}</span><div><b>${esc(a.n)}</b><small>${esc(a.d)}</small></div></div>`).join("")}</div>
+    <div class="cd-note" style="margin-top:10px">부모님께 상장과 학습 내용이 함께 갔어요. 👍가 오면 알려 드릴게요!</div>`,
+    `<button class="tm-btn save" onclick="closeModal()">고마워요!</button>`);
+  setTimeout(()=>celebrate(""), 1100);
+}
+/* 👍 부모님 한마디: 용돈 요청에 praise 로 남기고, 아이는 앱을 열 때 받아요 */
+async function sendPraise(uid, weekId){
+  const inp=document.getElementById("prMsg"), msg=(inp? inp.value : "").trim().slice(0,80);
+  try{ await payReqRef(uid, weekId).set({praise:{like:true, msg, at:Date.now(), from:state.profile.name||"부모님"}},{merge:true}); }
+  catch(e){ toast("보내지 못했어요","info"); return; }
+  const q=(state.payReqs||[]).find(x=>x.uid===uid && x.weekId===weekId); if(q) q.praise={like:true, msg};
+  sfx("ok"); toast("👍 칭찬을 보냈어요","good"); openPayReq(uid, weekId);
+}
+async function checkPraise(){
+  if(isParentUser()) return;
+  try{
+    const key="praiseSeen_"+state.user.uid, seen=Number(localStorage.getItem(key)||0);
+    const s=await db.collection("planner").doc(state.user.uid).collection("payRequests").orderBy("at","desc").limit(4).get();
+    const P=s.docs.map(d=>d.data()).filter(q=>q.praise && q.praise.at>seen).sort((a,b)=>b.praise.at-a.praise.at)[0];
+    if(!P) return;
+    praisePop(P, key, 0);
+  }catch(e){ console.warn("칭찬 확인", e); }
+}
+// 다른 창이 떠 있으면 기다렸다가 보여 줘요 (보여 준 뒤에만 '봤음')
+function praisePop(P, key, n){
+  const busy=document.querySelector("#modalRoot .overlay, #drawerRoot .overlay");
+  if(busy || n<1){ if(n<40) setTimeout(()=>praisePop(P, key, n+1), n<1? 2500 : 3000); return; }
+  try{ localStorage.setItem(key, String(P.praise.at)); }catch(_){}
+  sfx("star");
+  {
+    popupHTML(`👍 ${esc(P.praise.from||"부모님")}의 칭찬이 도착했어요`, `
+      <div style="text-align:center;font-size:54px;line-height:1.1;margin:4px 0 8px">👍</div>
+      <div style="text-align:center;color:#64748B;font-size:13px;margin-bottom:8px">${esc(P.label||"")} 시상식을 보고</div>
+      ${P.praise.msg? `<div class="pr-msg">“${esc(P.praise.msg)}”</div>` : ""}`,
+      `<button class="tm-btn save" onclick="closeModal()">좋아요!</button>`);
+  }
+}
 // 🔥 연속 기록: 계획을 다 지킨 날이 이어진 수 (할 일이 없는 날은 건너뛰고, 오늘은 다 하면 포함 · 아직이면 어제까지)
 function streakDays(){
   const R=state.recentTasks; if(!R || R.uid!==state.ownerUid) return 0;
@@ -6197,7 +6334,7 @@ function celebrate(title, sub){
   const w=document.createElement("div"); w.className="celeb";
   const C=["#6A58E6","#E5484D","#F5A524","#0E9F6E","#0EA5E9","#DB2777"];
   let conf=""; for(let i=0;i<46;i++) conf+=`<i style="left:${Math.random()*100}%;background:${C[i%C.length]};animation-duration:${1.6+Math.random()*1.4}s;animation-delay:${Math.random()*.4}s;transform:rotate(${Math.random()*180}deg)"></i>`;
-  w.innerHTML=`${conf}<div class="celeb-card"><b>${esc(title)}</b><small>${esc(sub||"")}</small></div>`;
+  w.innerHTML=conf+(title? `<div class="celeb-card"><b>${esc(title)}</b><small>${esc(sub||"")}</small></div>` : "");
   document.body.appendChild(w); setTimeout(()=>w.remove(), 2600);
 }
 // ↩ 잘못 누른 완료 되돌리기 (5초 안) — 완료 때 자동으로 넣은 복습도 같이 빼요
@@ -7164,13 +7301,18 @@ async function requestAllowance(){
 async function sendAllowanceRequest(){
   const c=allowCache[state.ownerUid]; if(!c) return;
   const uid=state.ownerUid, amt=c.payAmt!=null?c.payAmt:payAmount(c.r,c.cap);
+  let st={kept:0,planDays:0,planned:0,done:0,min:0,timer:0,days:0}, goal=null, awards=[];
+  try{ const days=c.days||allowanceWeekDays(parseD(c.weekId)); st=weekStatsOf(await fetchWeekTasks(uid, days), days);
+       const g=await plannerRef().collection("weekGoals").doc(days[6]).get(); goal=g.exists? g.data() : null;
+       if(goal && !goal.won){ const cur=goal.kind==="min"? st.min/60 : st.kept; if(cur>=goal.target) goal.won=true; }
+       awards=weekAwards(st, goal); }catch(e){ console.warn("시상식", e); }
   try{
     await payReqRef(uid, c.weekId).set({weekId:c.weekId, label:c.label, name:state.ownerName||state.profile.name||"", amount:amt,
-      payMin:c.r.payMin, items:c.items||[], status:"pending", at:Date.now(), closed:true, review:c.review||null});
+      payMin:c.r.payMin, items:c.items||[], status:"pending", at:Date.now(), closed:true, review:c.review||null, awards, stats:st});
     state.weekClose[uid]={...(state.weekClose[uid]||{}), [c.weekId]:true};
     saveAllowanceSnap(uid, state.ownerName, c.days, true).catch(e=>console.warn("정산 스냅샷", e));
-    closeModal(); toast("🏁 이번 주를 종료했어요! 부모님이 학습 내용을 보고 용돈을 지급해요","good");
     weeklyCarry(); updateWeekBanner(); render(); drawAllowance();
+    awardShow(c.label, st, awards, amt);
   }catch(e){ console.error(e); alert("종료하지 못했어요.\n"+firestoreDiag(e)); }
 }
 // 배너 버튼: 그 주 용돈 정산 화면을 열고 종료 확인 창 띄우기
@@ -7183,6 +7325,10 @@ function openPayReq(uid, weekId){
   const q=(state.payReqs||[]).find(x=>x.uid===uid && x.weekId===weekId); if(!q) return goPayReq(uid, weekId);
   popupHTML(`💌 ${esc(q.name)}의 용돈 요청`, `
     <div class="pop-amt"><small>${esc(q.label||"")} · 요청 ${new Date(q.at).getMonth()+1}.${new Date(q.at).getDate()}</small><b>${wonFmt(q.amount)}</b></div>
+    ${(q.awards||[]).length? `<div class="pop-sec">🏆 이번 주 받은 상</div><div class="aw-list">${q.awards.map(a=>`<div class="aw-item"><span>${a.e}</span><div><b>${esc(a.n)}</b><small>${esc(a.d)}</small></div></div>`).join("")}</div>` : ""}
+    <div class="pop-sec">👍 칭찬 한마디</div>
+    ${q.praise? `<div class="pr-msg">👍 보냈어요${q.praise.msg? ` · “${esc(q.praise.msg)}”` : ""}</div>`
+      : `<div style="display:flex;gap:6px"><input class="inp" id="prMsg" maxlength="80" placeholder="예: 이번 주 정말 꾸준했어! 최고 👏" style="flex:1"><button class="tm-btn save" style="flex:0 0 auto" onclick="sendPraise('${uid}','${weekId}')">👍 보내기</button></div>`}
     ${weekReviewHTML(q.review)}
     <div class="pop-sec">📒 이번 주 학습한 내용</div>${weekStudyHTML(q.items||[])}`,
     `<button class="tm-btn" onclick="closeModal()">닫기</button><button class="tm-btn save" onclick="closeModal();goPayReq('${uid}','${weekId}')">💰 정산하러 가기</button>`);
