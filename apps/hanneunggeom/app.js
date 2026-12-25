@@ -86,7 +86,7 @@ function home(){
  const pct=all.d?Math.round(all.ok/all.d*100):0;
  const tot=UNITS.reduce((a,U)=>a+parseFloat(U.share),0);
  return `<div class="hello"><span class="dd">${EXAM.n}회 시험 ${dd>0?"D-"+dd:dd===0?"D-DAY":"끝"}</span>
- <h2>${all.d?"오늘도 한 세트 해볼까요?":"첫 문제부터 시작해요"}</h2><p>최근 심화 79~81회 경향으로 만든 변형 문제 ${QS.length}개</p>
+ <h2>${all.d?"오늘도 한 세트 해볼까요?":"첫 문제부터 시작해요"}</h2><p>최근 심화 75~81회 경향으로 만든 변형 문제 ${QS.length}개</p>
  <div class="hstats"><div><b>${all.d}</b><span>푼 문제</span></div><div><b>${all.d?pct+"%":"–"}</b><span>정답률</span></div><div><b>${st.wrong.length}</b><span>오답 노트</span></div></div>
  ${last&&last.pos<last.ids.length?`<button class="btn" data-a="resume">${ic("play",1)} 이어 풀기 · ${esc(last.label)} ${last.pos+1}/${last.ids.length}</button>`:`<button class="btn" data-start="s0">${ic("play",1)} 실전 세트 1 시작</button>`}</div>
  <div class="quick">
@@ -95,7 +95,7 @@ function home(){
   <button data-tab="sets"><span class="qi">${ic("test")}</span>실전<br>세트</button>
  </div>
  <div class="sec">시대별 출제 비중</div>
- <div class="card"><b>근대와 일제강점기가 3분의 1이에요</b><div class="mut">최근 심화 3개 회차 150문항 기준</div>
+ <div class="card"><b>근대와 일제강점기가 3분의 1이에요</b><div class="mut">최근 심화 7개 회차(75~81회) 350문항 기준</div>
  <div class="share">${UNITS.map((U,i)=>`<i style="flex:${parseFloat(U.share)/tot};background:${COL[i]}"></i>`).join("")}</div>
  <div class="lg">${UNITS.map((U,i)=>`<span><i style="background:${COL[i]}"></i>${esc(U.name.split("(")[0])} ${U.share}</span>`).join("")}</div></div>
  <div class="sec">단원별로 풀기</div>${unitList()}
