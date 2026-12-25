@@ -540,6 +540,8 @@
   .td-boost{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 2px;padding:9px 12px;border-radius:12px;border:1.5px dashed #F3B7BE;background:#FFF8F9;color:#A5323A;font:inherit;font-size:13px;font-weight:var(--fw-semibold);text-align:left;cursor:pointer}
   .td-boost.on{border:1.5px solid #F08A96;background:linear-gradient(135deg,#FFF1F2,#FFE4E6)}
   .td-boost .tb-e{font-size:18px}.td-boost .tb-t{flex:1;min-width:0;line-height:1.35}.td-boost .tb-t small{display:block;font-size:11.5px;color:#8A6516;font-weight:500}
+  .td-boost.mini{border-style:solid;border-color:#F6D3D7;padding:6px 10px;margin:8px 0 0;font-size:12.5px}.td-boost.mini .tb-e{font-size:15px}
+  .td-boost.mini .tb-t small{display:inline;font-size:11px;color:#B0707A}@media (max-width:480px){.td-boost.mini .tb-t small{display:none}}.td-boost.mini .tb-go{padding:3px 10px;font-size:11.5px}
   .td-boost .tb-go{flex:0 0 auto;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:var(--fw-bold);background:#E5484D;color:#fff}
   .td-boost.on .tb-go{background:#fff;color:#A5323A;border:1px solid #F3B7BE}
   .sct-card{background:#F5F3FF;border:1px solid #DED8FB;border-radius:14px;padding:13px 14px;margin:0 0 14px;font-size:12.5px;line-height:1.6;color:#35296E}
@@ -875,7 +877,7 @@
   }
   html{color-scheme:light;}
   body{background:var(--bg);color:var(--ink);padding-bottom:0;}
-  #app{max-width:760px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom));}
+  #app{max-width:760px;margin:0 auto;padding-bottom:calc(104px + env(safe-area-inset-bottom));}
   body.lapp-open{overflow:hidden;}
 
   /* ----- 로그인 ----- */
@@ -887,8 +889,11 @@
 
   /* ----- 상단 바 ----- */
   .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;
-    padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(243,242,247,.9);
-    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);}
+    padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg);}
+  /* 📱 휴대폰: 위(용돈 바) · 아래(메뉴)는 고정 틀, 내용은 그 사이에서만 보이게 — 메뉴 뒤를 불투명한 띠로 막아요 */
+  html:not([data-device="pc"]) .topbar{box-shadow:0 1px 0 var(--line);}
+  html:not([data-device="pc"]) .bnav::before{content:"";position:absolute;z-index:-1;left:50%;width:100vw;transform:translateX(-50%);
+    top:-10px;bottom:calc(-14px - env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -1px 0 var(--line);pointer-events:none}
   .tb-chips{display:flex;gap:12px;align-items:center;font-weight:var(--fw-semibold);font-size:15px;font-variant-numeric:tabular-nums;}
   .tb-chips span{display:flex;align-items:center;gap:4px;white-space:nowrap;}
   .tb-mon{display:none;}
@@ -929,7 +934,8 @@
 
   .child-banner{background:var(--accent-soft);border:none;border-radius:14px;margin:0 16px 8px;color:#4B3FA6;}
   .child-banner button{border-color:#DCD6F7;color:var(--accent);border-radius:999px;}
-  .week-banner{border-radius:14px;margin:0 16px 8px;border:none!important;}
+  .week-banner{border-radius:14px;margin:0 16px 8px;border:none!important;flex-wrap:nowrap;padding:7px 8px 7px 14px;font-size:12.5px}
+  .week-banner > span{flex:1;min-width:0}.week-banner button{flex:0 0 auto;padding:6px 11px!important}
   .share-note{display:block;}
   .week-banner button{border-radius:999px;}
   #examBanner>div{margin-left:16px!important;margin-right:16px!important;border-radius:14px!important;}
@@ -2190,7 +2196,7 @@ function habitTodayHTML(){
   const H=habitsReady();
   if(!H){ loadHabits().then(()=>{ if(state.view==="day") render(); }); return ""; }
   const act=habitActive(), t=fmt(new Date()), ro=state.viewingChild;
-  if(!act.length) return ro? "" : `<button class="hb-new" onclick="drawHabits()">🌱 66일 습관 하나 만들어 볼까요? <span>(선택)</span></button>`;
+  if(!act.length) return "";   // 습관 만들기는 기록 탭 → 🌱 66일 습관에서
   return `<div class="hb-card">
     <div class="hb-head"><b>🌱 66일 습관</b><button class="link-btn" onclick="drawHabits()">자세히</button></div>
     ${act.map(h=>{ const on=!!(h.checks||{})[t], n=habitCount(h);
@@ -2229,7 +2235,7 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
   const {R, full}=ringsData(ts, actMin, goal);
   if(full && isToday && !state.viewingChild) ringMark(ds);
   const pct=goal>0? Math.min(100, Math.round(actMin/goal*100)) : 0;
-  const nx=isToday? ts.filter(t=>!t.done).sort((a,b)=>(a.order||0)-(b.order||0))[0] : null;
+  const nx=null;   // 다음 할 일은 바로 아래 목록 첫 카드와 같아서 따로 보이지 않아요
   let next="";
   if(nx){ const su=subjById(nx.subjectId), m=methodByName(nx.method), tb=tbById(nx.textbookId);
     next=`<div class="td-next"><small>다음 할 일</small>
@@ -2245,7 +2251,6 @@ function todayHeroHTML(ts, actMin, goal, done, ds, dType, isToday){
     <div class="bar-track"><div class="bar-fill" style="width:${pct}%;${goal>0&&actMin>=goal?"background:#0E9F6E":""}"></div></div>
     ${isToday? boostChipHTML() : ""}
     <div class="td-meta"><span>완료 ${done}/${ts.length}</span><span>${full? "⭕ 세 링 완성!" : "📋 계획 · ⏱ 집중 · 🧠 한 줄 복기로 링을 채워요"}</span></div>
-    ${next}
   </div>`;
 }
 // 🚀 오늘 카드 안 부스터 켜기 / 끄기 (학생) · 상태 보기 (부모)
@@ -2259,7 +2264,7 @@ function boostChipHTML(){
   const today=fmt(new Date()), wait=examList().find(x=>{ const g=boostRange(x); return g && g.from>today; });
   if(wait){ const f=parseD(boostRange(wait).from);
     return `<button class="td-boost" onclick="drawBooster()"><span class="tb-e">🚀</span><span class="tb-t">부스터 예약 · ${esc(wait.name||"시험")}<small>${f.getMonth()+1}/${f.getDate()}부터 켜져요</small></span><span class="tb-go">보기</span></button>`; }
-  return `<button class="td-boost" onclick="drawBooster()"><span class="tb-e">🚀</span><span class="tb-t">시험 공부 부스터<small>켜면 하루 인정 시간 ↑ · 📵 스크린타임 제한</small></span><span class="tb-go">켜기</span></button>`;
+  return `<button class="td-boost mini" onclick="drawBooster()"><span class="tb-e">🚀</span><span class="tb-t">시험 기간이면 부스터 켜기 <small>인정 시간 ↑ · 📵 스크린타임</small></span><span class="tb-go">켜기</span></button>`;
 }
 // 🎯 목표시간 (등교일 · 자율학습일 · 분) — 작은 창에서
 function drawGoalSheet(ds){
@@ -2932,7 +2937,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.11.18-1";
+const APP_VER="2026.12.25-1";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3503,8 +3508,8 @@ function weakSubjects(tasks, cats, weeks){
 }
 function weakHintHTML(){
   const w=state.weakCache;
-  if(!w || (!w.weak.length && !w.never.length)) return "";
-  const names=[...w.weak.slice(0,2).map(b=>b.s), ...w.never.slice(0,2).map(b=>b.s)];
+  if(!w || !w.weak.length) return "";
+  const names=w.weak.slice(0,2).map(b=>b.s);   // 한 번도 계획하지 않은 과목은 권하지 않아요 (안 배우는 과목일 수 있어요)
   if(!names.length) return "";
   return `<div style="background:#FFF7E8;border:1px solid #F5DFA6;border-radius:10px;padding:10px 13px;margin-bottom:11px;font-size:12.5px;color:#8A6516;line-height:1.5">
     💡 최근 ${w.weeks}주 동안 <b>${names.map(s=>esc(s.name)).join(" · ")}</b> 학습이 부족했어요. 이번 주 계획에 조금 더 넣어볼까요?
@@ -3519,7 +3524,8 @@ function openTaskWithSubject(sid){
 }
 async function refreshWeakCache(){
   try{
-    const snap=await plannerRef().collection("tasks").get();
+    const from=fmt(addDays(startOfWeek(new Date()), -21));
+    const snap=await plannerRef().collection("tasks").where("date",">=",from).get();
     const tasks=snap.docs.map(d=>d.data());
     state.weakCache=weakSubjects(tasks, state.categories, 4);
   }catch(e){ console.error(e); state.weakCache=null; }
@@ -4879,7 +4885,6 @@ function renderRecord(){
           ${E? `<span class="cc-bar"><i style="width:${c.pct}%"></i></span><small>지킨 날 ${c.pts}/66 · ${c.next? `다음까지 ${c.toNext}일` : "전설 🏆"}</small>` : `<small>66일을 지키면 전설까지 자라요</small>`}</span></button>
       ${E? `<button class="rx-chip" onclick="drawHall('active')">🌱 66일 도전<b>${left? `D-${left}` : "완주"}</b></button>` : ""}
       <div class="rx-nums"><span>🏅 이번 달 지킨 날 <b>${ct? keptMonth() : "–"}</b></span><span>✅ 이번 주 완료 <b>${tot? tot.count : "–"}</b></span><span>⏱ 이번 주 <b>${tot? tot.min+extMin : "–"}</b>분</span></div>
-      ${boostChipHTML()}
     </div>` : `<div class="rx-hero"><div class="rx-mt" style="padding:4px 2px"><b>자녀를 골라 함께 봐요</b><small>⋯ 메뉴 → 자녀 플래너에서 열 수 있어요</small></div>
       <div class="rx-kids">${state.children.filter(k=>k.exists!==false).map((k,i)=>`<button onclick="viewChild(state.children[${state.children.indexOf(k)}].uid,state.children[${state.children.indexOf(k)}].name)"><span style="background:${k.color}">${esc((k.name||"?").slice(0,1))}</span>${esc(k.name)}</button>`).join("")}</div></div>`;
   // ② 자주 쓰는 큰 카드 4개
@@ -4915,7 +4920,7 @@ function renderRecord(){
   const dotOf=g=> g==="comm"? (state.chatUnread||0)+(state.friendPending||0) : 0;
   const seg=`<div class="seg rx-seg">${REC_GROUPS.map(([k,e,t])=>`<button class="${recGroup===k?"on":""}" onclick="recSetGroup('${k}')">${e} ${t.split(" ")[0].replace("과","")}${dotOf(k)? `<i class="rx-dot"></i>` : ""}</button>`).join("")}</div>`;
   const groups=`<div class="rx-groups">${REC_GROUPS.map(([k,e,t])=>`<section class="rx-g${recGroup===k?" on":""}"><h3>${e} ${t}</h3>${G[k].join("")}</section>`).join("")}</div>`;
-  return `${isParent? noticeCardsHTML() : ""}${hero}${quick}${seg}${groups}`;
+  return `${isParent? noticeCardsHTML() : ""}${hero}${seg}${groups}`;
 }
 
 /* ----- ⋯ 메뉴 ----- */
@@ -5635,18 +5640,19 @@ function updateWeekBanner(){
   const mine=state.profile && state.profile.role!=="parent" && !state.viewingChild;
   const loaded=!!state.weekClose[state.ownerUid];
   const prevSat=fmt(addDays(parseD(weekSatOf(now)),-7)), prevLbl=weekLabelOf(allowanceWeekDays(parseD(prevSat)));
-  if(wp.phase==="planning"){
+  if(!(state.tab==="todo"||state.tab==="plan")){ el.className="week-banner hidden"; }
+  else if(wp.phase==="planning"){
     el.className="week-banner plan";
     el.innerHTML=`✅ 이번 주를 종료했어요. <b>다음 주(${wp.label})</b> 계획을 세워보세요!
       <button onclick="drawWeekReport()" style="background:#0E9F6E">📋 이번 주 결산</button>
       <button onclick="goPlanNextWeek()">다음 주 계획하기</button>`;
   } else if(mine && loaded && now.getDay()<=2 && !weekClosed(state.ownerUid, prevSat)){ // 일~화: 지난주를 아직 안 끝냈어요
     el.className="week-banner soon";
-    el.innerHTML=`🏁 지난주(${prevLbl})를 아직 종료하지 않았어요. 종료하면 용돈이 정산돼요.
+    el.innerHTML=`<span>🏁 지난주(${prevLbl}) 아직 종료 전 · 종료하면 정산돼요</span>
       <button onclick="weekCloseAsk('${prevSat}')">지난주 종료하기</button>`;
   } else if(mine && loaded && now.getDay()>=5){ // 금 · 토: 다 했으면 종료
     el.className="week-banner soon";
-    el.innerHTML=`🏁 이번 주 공부를 다 했으면 <b>「이번 주 종료」</b>를 눌러 용돈을 정산해요.
+    el.innerHTML=`<span>🏁 이번 주 다 했으면 종료하고 용돈 정산</span>
       <button onclick="weekCloseAsk('${weekSatOf(now)}')">이번 주 종료</button>`;
   } else {
     el.className="week-banner hidden";
@@ -5710,8 +5716,8 @@ function renderWeek(){
       cards+=`<div class="wcard" style="border-left:3px solid ${c};opacity:${t.done?.62:1}" onclick="openEventSheet('${t.id}')">
         <button class="chk" onclick="event.stopPropagation();toggleDone('${t.id}')">${t.done?"✅":"⚪"}</button>
         <div style="flex:1;min-width:0">
-          <div class="tt" style="text-decoration:${t.done?"line-through":"none"}">${esc(su?su.name:"과목")}</div>
-          <div class="ss">${m?m.icon:""} ${esc(t.method||"")}${t.episode?" "+esc(t.episode):""} · ${t.plannedMin||0}분</div>
+          <div class="tt" style="text-decoration:${t.done?"line-through":"none"}">${esc(t.unit||(su?su.name:"과목"))}</div>
+          <div class="ss">${[t.unit&&su? su.name : "", t.method? (m&&m.icon?m.icon+" ":"")+t.method+(t.episode?" "+t.episode:"") : "", (t.done&&t.actualMin? `${t.actualMin}분 완료` : `${t.plannedMin||0}분`)].filter(Boolean).map(esc).join(" · ")}</div>
         </div>
       </div>`;
     });
@@ -5834,27 +5840,6 @@ function renderDay(){
   return `<div class="day">
     <aside class="day-side">
       ${renderCharCard()}
-      <div class="goal-card" style="border:1.5px solid ${dDone?"#0E9F6E":"#DCD6F7"};background:${dDone?"#F3FBF7":"#F7F6FE"}">
-        <div class="goal-top" style="justify-content:space-between">
-          <span>오늘 목표시간 ${dDone?"· 달성":""}</span>
-          <button class="link-btn" onclick="promptDayGoal('${ds}')" title="목표 수정">수정</button>
-        </div>
-        <div style="display:flex;gap:5px;margin:0 0 8px">
-          <button onclick="setDayType('${ds}','school')" style="flex:1;padding:6px;border-radius:8px;font-size:11.5px;font-weight:var(--fw-semibold);cursor:pointer;
-            border:1.5px solid ${dType==="school"?"#6A58E6":"#E2E8F0"};background:${dType==="school"?"#EFECFD":"#fff"};color:${dType==="school"?"#4B3FA6":"#94A3B8"}">등교일</button>
-          <button onclick="setDayType('${ds}','free')" style="flex:1;padding:6px;border-radius:8px;font-size:11.5px;font-weight:var(--fw-semibold);cursor:pointer;
-            border:1.5px solid ${dType==="free"?"#F5A524":"#E2E8F0"};background:${dType==="free"?"#FFF7E8":"#fff"};color:${dType==="free"?"#8A6516":"#94A3B8"}">자율학습일</button>
-        </div>
-        <div style="display:flex;align-items:baseline;gap:6px;margin:2px 0 8px">
-          <span style="font-size:26px;font-weight:var(--fw-bold);color:${dDone?"#0E9F6E":"#1E2A4A"}">${actMin}</span>
-          <span style="font-size:14px;color:#94A3B8">/ ${dGoal}분</span>
-          <span style="margin-left:auto;font-size:11px;color:#94A3B8">${dType==="free"?"자율":"등교"} 기본 ${dayTypeGoal(ds)}분</span>
-        </div>
-        <div class="bar-track"><div class="bar-fill" style="width:${dPct}%;${dDone?"background:#0E9F6E":""}"></div></div>
-        <div class="chip-wrap" style="margin-top:9px">
-          ${[60,90,120,180].map(m=>`<button class="pick" style="padding:5px 10px;font-size:12px;${dGoal===m?"background:#1E2A4A;color:#fff;border-color:#1E2A4A":""}" onclick="setDayGoal('${ds}',${m})">${m}분</button>`).join("")}
-        </div>
-      </div>
     </aside>
     <section class="day-list">
       ${keptDayBanner(ds)}
