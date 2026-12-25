@@ -5,115 +5,218 @@ const VIDS={
  2:[{id:"H7wvsLvYM2s",t:"한강의 주인은 세 번 바뀌었다, 삼국의 성립과 발전 (3화)"},{id:"glTj_vol8nI",t:"철의 나라 가야는 왜 삼국이 되지 못했을까 (4화)",at:"2026-12-25T22:00:00Z"}],
  3:[{id:"cEbVHlPJNq8",t:"고구려가 이겼는데 통일은 신라? 삼국 통일 한 번에 (5화)",at:"2026-12-26T22:00:00Z"}]
 };
+const EXAM={n:82,date:"2027-02-13"};
 const COL=["#7a8f3a","#3d7f6e","#2f6f8f","#4b5fa8","#8a4f9a","#b0486e","#c4532f","#9a6a2a","#566270","#6f7c77"];
 const N=["①","②","③","④","⑤"];
+const I={
+ home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ book:'<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/><path d="M8 7h8M8 11h6"/>',
+ test:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 2 2 4-4M8 16h8"/>',
+ wrong:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9.5 12.5l5 5m0-5-5 5"/>',
+ me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',close:'<path d="M6 6l12 12M18 6 6 18"/>',chev:'<path d="m9 5 7 7-7 7"/>',
+ shuf:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',play:'<path d="M7 4v16l13-8z"/>',
+ redo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',cloud:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/>',
+ yt:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>'
+};
+const ic=(k,f)=>`<svg viewBox="0 0 24 24" fill="${f?"currentColor":"none"}" stroke="currentColor" stroke-width="${f?0:2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-QS.forEach((q,i)=>{q.id=i;const r=(i*7+2)%5;const wrong=q.c.slice(1);const ord=[];let w=0;for(let k=0;k<5;k++)ord.push(k===r?q.c[0]:wrong[w++]);q.o=ord;q.ans=r;});
+
+QS.forEach((q,i)=>{q.id=i;const r=(i*7+2)%5;const w=q.c.slice(1);const o=[];let k2=0;for(let k=0;k<5;k++)o.push(k===r?q.c[0]:w[k2++]);q.o=o;q.ans=r});
 const unitQs=u=>QS.filter(q=>q.u===u).map(q=>q.id);
 const SETS=[0,1,2].map(s=>{const out=[];UNITS.forEach(U=>unitQs(U.id).forEach((id,i)=>{if(i%3===s)out.push(id)}));return out});
-const KEY="hk-sim-v1";
+const uOf=id=>UNITS.find(x=>x.id===QS[id].u);
+
+const KEY="hk-sim-v1",LAST="hk-sim-last";
 let st={res:{},wrong:[]};
 try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.res)st=x}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};window.HK?.onSave?.(st)};
-let view={v:"home"};
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>view);
-function stats(){
- const done=Object.keys(st.res).length;const ok=Object.values(st.res).filter(r=>r.ok).length;
- $("#stats").innerHTML=[[done+" / "+QS.length,"푼 문제"],[done?Math.round(ok/done*100)+"%":"–","최근 정답률"],[st.wrong.length+"문제","오답 노트"]].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join("");
+const getLast=()=>{try{return JSON.parse(localStorage.getItem(LAST)||"null")}catch(e){return null}};
+const setLast=z=>{try{z?localStorage.setItem(LAST,JSON.stringify({label:z.label,code:z.code,ids:z.ids,pos:z.pos})):localStorage.removeItem(LAST)}catch(e){}};
+
+const TABS=[["home","홈","home"],["units","단원","book"],["sets","실전","test"],["wrong","오답","wrong"],["me","내 정보","me"]];
+let view={v:"home",d:0};
+
+/* 화면 이동: 휴대폰 뒤로 가기와 맞춤 */
+function go(v,mode){
+ v.d=mode==="push"?(view.d||0)+1:(mode==="tab"?0:(view.d||0));
+ view=v;
+ try{mode==="push"?history.pushState({view:v},""):history.replaceState({view:v},"")}catch(e){}
+ render();window.scrollTo(0,0);
 }
-function unitRate(u){const ids=unitQs(u);const d=ids.filter(i=>st.res[i]);const ok=d.filter(i=>st.res[i].ok).length;return {n:ids.length,d:d.length,ok}}
-function go(v){view=v;render();window.scrollTo({top:0})}
-function navMark(){document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",String(b.dataset.v===view.v||(view.v==="unit"&&b.dataset.v==="units"))));$("#hero").hidden=view.v==="quiz"||view.v==="done"}
-function band(){
- const tot=UNITS.reduce((a,U)=>a+parseFloat(U.share),0);
- return `<div class="band" role="group" aria-label="시대별 출제 비중">${UNITS.map((U,i)=>`<button type="button" data-unit="${U.id}" style="flex:${parseFloat(U.share)/tot};background:${COL[i]}" title="${esc(U.name)} ${U.share}">${U.share}</button>`).join("")}</div>
- <div class="legend">${UNITS.map((U,i)=>`<span><i style="background:${COL[i]}"></i>${esc(U.name)} ${U.share}</span>`).join("")}</div>`;
+function upd(){try{history.replaceState({view},"")}catch(e){};render()}
+function back(){ if(view.d>0)history.back(); else go({v:"home"},"tab") }
+addEventListener("popstate",e=>{view=e.state?.view||{v:"home",d:0};closeSheet();render();window.scrollTo(0,0)});
+
+function rate(ids){const d=ids.filter(i=>st.res[i]);const ok=d.filter(i=>st.res[i].ok).length;return{n:ids.length,d:d.length,ok}}
+function dday(){const t=new Date(EXAM.date+"T00:00:00+09:00")-new Date();return Math.ceil(t/864e5)}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1800)}
+function sheet(title,msg,okLabel,onOk){
+ closeSheet();const s=document.createElement("div");s.className="sheet";s.id="sheet";
+ s.innerHTML=`<div role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="row2"><button class="btn" data-x="cancel">취소</button><button class="btn pri" data-x="ok">${esc(okLabel)}</button></div></div>`;
+ s.addEventListener("click",e=>{const x=e.target.closest("[data-x]")?.dataset.x;if(e.target===s||x==="cancel")closeSheet();if(x==="ok"){closeSheet();onOk()}});
+ document.body.appendChild(s);
 }
-function unitCards(){
- return `<div class="grid">${UNITS.map(U=>{const r=unitRate(U.id);return `<div class="card"><h3>${U.id}. ${esc(U.name)}</h3><div class="meta">출제 비중 ${U.share} · ${r.n}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</div><div class="meter"><i style="width:${r.n?Math.round(r.ok/r.n*100):0}%"></i></div><div class="row"><button class="btn" type="button" data-unit="${U.id}">정리 보기</button><button class="btn pri" type="button" data-start="u${U.id}">풀기</button></div></div>`}).join("")}</div>`;
+function closeSheet(){$("#sheet")?.remove()}
+
+/* 위쪽 바와 탭 */
+function bar(){
+ const v=view.v,q=v==="quiz"||v==="done";
+ $("#bar").className="appbar"+(q?" quizbar":"");
+ const titles={home:"한능검 심화",units:"단원 정리",sets:"실전 세트",wrong:"오답 노트",me:"내 정보"};
+ let left="",title="",right="";
+ if(v==="quiz"){left=`<button class="ib" data-a="quit" aria-label="그만 풀기">${ic("close")}</button>`;title=esc(view.label)}
+ else if(v==="done"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="결과"}
+ else if(v==="unit"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title=esc(UNITS.find(x=>x.id===view.u).name)}
+ else{title=titles[v]||"한능검 심화";left=`<span style="width:8px"></span>`}
+ if(!q){const u=window.HK?.user;right=`<button class="ib" data-tab="me" aria-label="내 정보"><span class="ava">${u?.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:u?esc((u.name||"나")[0]):ic("me")}</span></button>`}
+ $("#barIn").innerHTML=left+`<h1>${title}</h1>`+right;
+ const p=v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
+ $("#bar").insertAdjacentHTML("beforeend",p);
+ const tabV=v==="unit"?"units":v;
+ $("#tabs").innerHTML=TABS.map(([k,l,i])=>`<button data-tab="${k}" ${tabV===k?'aria-current="page"':""}>${ic(i)}<span>${l}</span>${k==="wrong"&&st.wrong.length?`<em class="badge">${st.wrong.length}</em>`:""}</button>`).join("");
+ const noTab=q||v==="unit";
+ $("#shell").className="shell "+(noTab?"noTab":"hasTab");
 }
+
+/* 화면들 */
 function home(){
- return `<section><h2>근대와 일제강점기가 3분의 1이에요</h2><p class="lead">최근 심화 3개 회차 150문항을 시대별로 나눈 비중이에요. 막대를 누르면 그 단원 정리로 가요.</p>${band()}</section>
- <section><h2>단원별로 풀기</h2>${unitCards()}</section>
- <section><h2>실전처럼 풀기</h2>${setCards()}</section>`;
+ const all=rate(QS.map(q=>q.id)),dd=dday(),last=getLast();
+ const pct=all.d?Math.round(all.ok/all.d*100):0;
+ const tot=UNITS.reduce((a,U)=>a+parseFloat(U.share),0);
+ return `<div class="hello"><span class="dd">${EXAM.n}회 시험 ${dd>0?"D-"+dd:dd===0?"D-DAY":"끝"}</span>
+ <h2>${all.d?"오늘도 한 세트 해볼까요?":"첫 문제부터 시작해요"}</h2><p>최근 심화 79~81회 경향으로 만든 변형 문제 ${QS.length}개</p>
+ <div class="hstats"><div><b>${all.d}</b><span>푼 문제</span></div><div><b>${all.d?pct+"%":"–"}</b><span>정답률</span></div><div><b>${st.wrong.length}</b><span>오답 노트</span></div></div>
+ ${last&&last.pos<last.ids.length?`<button class="btn" data-a="resume">${ic("play",1)} 이어 풀기 · ${esc(last.label)} ${last.pos+1}/${last.ids.length}</button>`:`<button class="btn" data-start="s0">${ic("play",1)} 실전 세트 1 시작</button>`}</div>
+ <div class="quick">
+  <button data-start="r10"><span class="qi">${ic("shuf")}</span>랜덤<br>10문제</button>
+  <button data-start="w" ${st.wrong.length?"":"data-empty"}><span class="qi r">${ic("redo")}</span>틀린 문제<br>다시 풀기</button>
+  <button data-tab="sets"><span class="qi">${ic("test")}</span>실전<br>세트</button>
+ </div>
+ <div class="sec">시대별 출제 비중</div>
+ <div class="card"><b>근대와 일제강점기가 3분의 1이에요</b><div class="mut">최근 심화 3개 회차 150문항 기준</div>
+ <div class="share">${UNITS.map((U,i)=>`<i style="flex:${parseFloat(U.share)/tot};background:${COL[i]}"></i>`).join("")}</div>
+ <div class="lg">${UNITS.map((U,i)=>`<span><i style="background:${COL[i]}"></i>${esc(U.name.split("(")[0])} ${U.share}</span>`).join("")}</div></div>
+ <div class="sec">단원별로 풀기</div>${unitList()}
+ <p class="foot">문제는 한국사능력검정시험 심화 기출의 출제 경향을 바탕으로 새로 만든 변형 문제예요. 실제 기출은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요.</p>`;
 }
-function setCards(){return `<div class="grid">${SETS.map((s,i)=>{const d=s.filter(id=>st.res[id]);const ok=d.filter(id=>st.res[id].ok).length;return `<div class="card"><h3>실전 세트 ${i+1}</h3><div class="meta">선사부터 현대까지 시대순 ${s.length}문항 · ${d.length?`정답 ${ok}/${d.length}`:"아직 안 풀었어요"}</div><div class="row"><button class="btn pri" type="button" data-start="s${i}">시작</button></div></div>`}).join("")}</div>`}
+function unitList(){
+ return `<div class="list">${UNITS.map((U,i)=>{const r=rate(unitQs(U.id));return `<button class="li" data-unit="${U.id}"><span class="num" style="background:${COL[i]}">${U.id}</span><span class="t"><b>${esc(U.name)}</b><small>비중 ${U.share} · ${r.n}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${r.n?Math.round(r.ok/r.n*100):0}%"></i></span></span>${ic("chev")}</button>`}).join("")}</div>`;
+}
+function units(){return `<div class="sec">단원마다 핵심 정리 · 키워드 · 함정 · 강의</div>${unitList()}`}
 function vids(u){
  const L=VIDS[u];
- if(!L)return `<p class="note">이 단원 강의는 준비 중이에요. <a href="${CH}" target="_blank" rel="noopener">교과서 역사 한 장 채널</a>에서 새 강의를 먼저 볼 수 있어요.</p>`;
- return `<div class="vids">${L.map(v=>{const soon=v.at&&Date.now()<Date.parse(v.at);const when=soon?new Date(v.at).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"numeric"})+" 공개":"";return soon?`<div class="vid"><span>${esc(v.t)}</span><small>${when}</small></div>`:`<a class="vid" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener"><span>${esc(v.t)}</span><small>유튜브에서 보기</small></a>`}).join("")}</div>`;
+ if(!L)return `<p class="mut" style="margin:0">이 단원 강의는 준비 중이에요.</p><a class="btn" style="margin-top:12px" href="${CH}" target="_blank" rel="noopener">${ic("yt")} 교과서 역사 한 장 채널</a>`;
+ return L.map(v=>{const soon=v.at&&Date.now()<Date.parse(v.at);const when=soon?new Date(v.at).toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"numeric"})+" 공개 예정":"유튜브에서 보기";
+  const inner=`<span class="th" style="background-image:url(https://i.ytimg.com/vi/${v.id}/mqdefault.jpg)${soon?";opacity:.5":""}"></span><span><b>${esc(v.t)}</b><small>${when}</small></span>`;
+  return soon?`<div class="vid">${inner}</div>`:`<a class="vid" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">${inner}</a>`}).join("");
 }
-function unit(u){
- const U=UNITS.find(x=>x.id===u);const r=unitRate(u);
- return `<section><p class="meta">단원 ${U.id} · 출제 비중 ${U.share}</p><h2>${esc(U.name)}</h2>
- <div class="row" style="margin:6px 0 18px"><button class="btn pri" type="button" data-start="u${u}">이 단원 ${r.n}문항 풀기</button><button class="btn" type="button" data-v="units">단원 목록</button></div>
- <h3 style="font-size:20px;margin:0 0 8px">핵심 정리</h3><ul class="sum">${U.sum.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></section>
- <section><h3 style="font-size:20px;margin:0 0 8px">단골 키워드</h3><div class="chips">${U.keys.map(k=>`<span>${esc(k)}</span>`).join("")}</div></section>
- <section><h3 style="font-size:20px;margin:0 0 8px">함정 주의</h3><div class="trap">${esc(U.trap)}</div></section>
- <section><h3 style="font-size:20px;margin:0 0 8px">강의 영상</h3>${vids(u)}</section>`;
+function unit(){
+ const u=view.u,U=UNITS.find(x=>x.id===u),i=UNITS.indexOf(U),r=rate(unitQs(u)),tab=view.tab||"sum";
+ const body=tab==="sum"?`<ul class="sum">${U.sum.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`
+  :tab==="key"?`<div class="chips">${U.keys.map(k=>`<span>${esc(k)}</span>`).join("")}</div><div class="trap" style="margin-top:16px"><b>함정 주의</b>${esc(U.trap)}</div>`
+  :vids(u);
+ return `<div class="uhead"><span class="num" style="background:${COL[i]}">${U.id}</span><div><div class="mut">출제 비중 ${U.share} · ${r.n}문항</div><h2>${esc(U.name)}</h2></div></div>
+ <div class="seg" role="group">${[["sum","핵심 정리"],["key","키워드·함정"],["vid","강의"]].map(([k,l])=>`<button data-seg="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>
+ <div class="card">${body}</div>
+ <div class="dock"><button class="btn pri" data-start="u${u}">${ic("play",1)} 이 단원 ${r.n}문항 풀기${r.d?` · 정답 ${r.ok}/${r.d}`:""}</button></div>`;
 }
-function units(){return `<section><h2>단원 정리</h2><p class="lead">단원마다 핵심 정리, 단골 키워드, 함정, 강의 영상을 모았어요.</p>${unitCards()}</section>`}
-function sets(){return `<section><h2>실전 세트</h2><p class="lead">실제 시험처럼 선사부터 현대까지 시대순으로 섞인 세트예요. 세트 셋을 합치면 모든 문제를 한 번씩 풀어요.</p>${setCards()}</section>`}
+function sets(){
+ return `<div class="sec">실제 시험처럼 선사부터 현대까지 시대순</div>
+ <div class="list">${SETS.map((s,i)=>{const r=rate(s);return `<button class="li" data-start="s${i}"><span class="num" style="background:var(--g)">${i+1}</span><span class="t"><b>실전 세트 ${i+1}</b><small>${s.length}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${Math.round(r.ok/r.n*100)}%"></i></span></span>${ic("chev")}</button>`}).join("")}
+ <button class="li" data-start="r20"><span class="num" style="background:var(--r)">${ic("shuf")}</span><span class="t"><b>랜덤 모의 20문항</b><small>모든 단원에서 무작위로 골라요</small></span>${ic("chev")}</button></div>
+ <p class="foot">세트 셋을 합치면 모든 문제를 한 번씩 풀어요. 실제 기출 50문항은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요.</p>`;
+}
 function wrong(){
- if(!st.wrong.length)return `<section><h2>오답 노트</h2><p class="lead">아직 틀린 문제가 없어요. 문제를 풀다 틀리면 여기에 모이고, 다시 풀어 맞히면 빠져요.</p><button class="btn pri" type="button" data-v="home">문제 풀러 가기</button></section>`;
- return `<section><h2>오답 노트 ${st.wrong.length}문제</h2><p class="lead">다시 풀어 맞힌 문제는 목록에서 빠져요.</p><div class="row" style="margin-bottom:14px"><button class="btn red" type="button" data-start="w">틀린 문제 다시 풀기</button></div>
- <div class="list">${st.wrong.map(id=>{const q=QS[id];const U=UNITS.find(x=>x.id===q.u);return `<div class="item"><div class="meta">${esc(U.name)} · ${q.p}점 · 틀린 횟수 ${st.res[id]?.miss||1}</div><div>${esc(q.q)}</div><div class="note">${esc(q.d.split("\n")[0].slice(0,70))}${q.d.length>70?"…":""}</div></div>`}).join("")}</div></section>`;
+ if(!st.wrong.length)return `<div class="card empty"><div class="qi">${ic("wrong")}</div><h2>틀린 문제가 없어요</h2><p class="mut">풀다가 틀린 문제가 여기 모이고, 다시 풀어 맞히면 빠져요.</p><button class="btn pri" data-start="r10" style="margin-top:16px">랜덤 10문제 풀기</button></div>`;
+ return `<div class="sec">다시 풀어 맞힌 문제는 목록에서 빠져요</div>
+ <div class="list">${st.wrong.map(id=>{const q=QS[id],U=uOf(id);return `<div class="wi"><div class="mut">${esc(U.name)} · ${q.p}점 · 틀린 횟수 ${st.res[id]?.miss||1}</div><p>${esc(q.q)}</p><div class="mut" style="margin-top:4px">${esc(q.d.split("\n")[0].slice(0,60))}${q.d.length>60?"…":""}</div></div>`}).join("")}</div>
+ <div class="dock"><button class="btn red" data-start="w">${ic("redo")} 틀린 문제 ${st.wrong.length}개 다시 풀기</button></div>`;
 }
+function me(){
+ const u=window.HK?.user,ready=!!window.HK?.login,all=rate(QS.map(q=>q.id));
+ const rows=UNITS.map(U=>{const r=rate(unitQs(U.id));return `<tr><td>${esc(U.name)}</td><td class="mut" style="text-align:right">${r.d}/${r.n}</td><td>${r.d?Math.round(r.ok/r.d*100)+"%":"–"}</td></tr>`}).join("");
+ return `<div class="card"><div class="prof"><span class="ava">${u?.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:u?esc((u.name||"나")[0]):ic("me")}</span><div style="flex:1"><b style="font-size:18px">${u?esc(u.name):"로그인하지 않았어요"}</b><div class="mut">${u?"기록이 계정에 저장되고 있어요":"기록은 이 휴대폰에만 저장돼요"}</div></div></div>
+ <div style="margin-top:16px">${u?`<button class="btn" data-a="logout">로그아웃</button>`:ready?`<button class="btn pri" data-a="login">${ic("cloud")} 구글로 로그인하고 기록 저장</button>`:`<button class="btn" disabled>로그인 준비 중…</button>`}</div>
+ ${u?"":`<p class="mut" style="margin:10px 0 0">우리집 학습플래너와 같은 계정이에요. 로그인하면 다른 기기에서도 이어서 풀 수 있어요.</p>`}</div>
+ <div class="sec">내 기록 · ${all.d}/${all.n}문제 · 정답률 ${all.d?Math.round(all.ok/all.d*100)+"%":"–"}</div>
+ <div class="card" style="padding:6px 16px"><table><tbody>${rows}</tbody></table></div>
+ <div class="sec">홈 화면에 앱으로 추가</div>
+ <div class="card mut" style="line-height:1.7">아이폰: 사파리 아래쪽 공유 버튼 → <b>홈 화면에 추가</b><br>안드로이드: 크롬 오른쪽 위 ⋮ → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></div>
+ <p class="foot">문제는 한국사능력검정시험 심화 기출의 출제 경향을 바탕으로 새로 만든 변형 문제예요. 실제 기출은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요. 강의: <a href="${CH}" target="_blank" rel="noopener">교과서 역사 한 장</a></p>`;
+}
+
+/* 풀이 */
+function pickIds(n){const a=QS.map(q=>q.id);for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n).sort((x,y)=>QS[x].u-QS[y].u)}
 function start(code){
  let ids,label;
  if(code[0]==="u"){const u=+code.slice(1);ids=unitQs(u);label=UNITS.find(x=>x.id===u).name}
  else if(code[0]==="s"){const s=+code.slice(1);ids=SETS[s].slice();label="실전 세트 "+(s+1)}
- else {ids=st.wrong.slice();label="틀린 문제 다시 풀기"}
- if(!ids.length)return;
- go({v:"quiz",label,code,ids,pos:0,pick:null,ok:0,miss:[]});
+ else if(code[0]==="r"){const n=+code.slice(1);ids=pickIds(n);label=n===10?"랜덤 10문제":"랜덤 모의 "+n+"문항"}
+ else{ids=st.wrong.slice();label="틀린 문제 다시 풀기"}
+ if(!ids.length)return toast("아직 틀린 문제가 없어요");
+ const z={v:"quiz",label,code,ids,pos:0,pick:null,ok:0,miss:[]};setLast(z);go(z,"push");
 }
 function quiz(){
- const z=view,q=QS[z.ids[z.pos]],U=UNITS.find(x=>x.id===q.u),pk=z.pick;
- const ch=q.o.map((c,k)=>{let cls="";if(pk!==null){if(k===q.ans)cls="ok";else if(k===pk)cls="no"}return `<button type="button" class="choice ${cls}" data-pick="${k}" ${pk!==null?"disabled":""}><b>${N[k]}</b><span>${esc(c)}</span></button>`}).join("");
- const exp=pk===null?"":`<div class="exp" role="status"><strong class="${pk===q.ans?"ok":"no"}">${pk===q.ans?"정답이에요.":"틀렸어요. 정답은 "+N[q.ans]+"이에요."}</strong><p style="margin:6px 0 0">${esc(q.e)}</p></div><div class="row" style="margin-top:14px"><button class="btn pri" type="button" id="next">${z.pos+1<z.ids.length?"다음 문제":"결과 보기"}</button></div>`;
- return `<section><div class="qhead"><span class="meta">${esc(z.label)}</span><button class="btn" type="button" data-v="home">그만 풀기</button></div>
- <div class="prog"><i style="width:${Math.round(z.pos/z.ids.length*100)}%"></i></div>
- <div class="qhead"><span class="qno">${z.pos+1} / ${z.ids.length}</span><span class="meta">${esc(U.name)} · ${q.p}점</span></div>
- <p class="q">${esc(q.q)}</p>${q.d?`<div class="data">${esc(q.d)}</div>`:""}<div class="choices">${ch}</div>${exp}</section>`;
+ const z=view,id=z.ids[z.pos],q=QS[id],U=uOf(id),pk=z.pick;
+ const ch=q.o.map((c,k)=>{let cls="";if(pk!==null){if(k===q.ans)cls="ok";else if(k===pk)cls="no"}return `<button class="choice ${cls}" data-pick="${k}" ${pk!==null?"disabled":""}><b>${k+1}</b><span>${esc(c)}</span></button>`}).join("");
+ const ok=pk===q.ans;
+ const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+N[q.ans]}</strong><p>${esc(q.e)}</p></div>`;
+ return `<div class="qmeta"><span>${z.pos+1} / ${z.ids.length} · ${esc(U.name)}</span><span class="pt">${q.p}점</span></div>
+ <p class="q">${esc(q.q)}</p>${q.d?`<div class="data">${esc(q.d)}</div>`:""}<div class="choices">${ch}</div>${exp}
+ <div class="dock">${pk===null?`<button class="btn" disabled>답을 골라 주세요</button>`:`<button class="btn pri" data-a="next">${z.pos+1<z.ids.length?"다음 문제":"결과 보기"}</button>`}</div>`;
 }
 function pick(k){
  const z=view;if(z.pick!==null)return;const id=z.ids[z.pos],q=QS[id];z.pick=k;const ok=k===q.ans;
  const r=st.res[id]||{n:0,miss:0};r.n++;r.ok=ok;if(!ok)r.miss=(r.miss||0)+1;st.res[id]=r;
- if(ok){z.ok++;st.wrong=st.wrong.filter(x=>x!==id)}else{z.miss.push(id);if(!st.wrong.includes(id))st.wrong.push(id)}
- save();render();
+ if(ok){z.ok++;st.wrong=st.wrong.filter(x=>x!==id)}else{z.miss.push(id);if(!st.wrong.includes(id))st.wrong.push(id);navigator.vibrate?.(40)}
+ save();upd();
+ requestAnimationFrame(()=>$(".exp")?.scrollIntoView({behavior:"smooth",block:"nearest"}));
 }
-function next(){const z=view;if(z.pos+1<z.ids.length){z.pos++;z.pick=null;render();window.scrollTo({top:0})}else go({v:"done",label:z.label,code:z.code,n:z.ids.length,ok:z.ok,miss:z.miss})}
+function next(){
+ const z=view;
+ if(z.pos+1<z.ids.length){z.pos++;z.pick=null;setLast(z);go(z);window.scrollTo(0,0)}
+ else{setLast(null);go({v:"done",label:z.label,code:z.code,n:z.ids.length,ok:z.ok,miss:z.miss})}
+}
 function done(){
- const z=view,pct=Math.round(z.ok/z.n*100);
- return `<section><p class="meta">${esc(z.label)}</p><div class="big">${z.ok} / ${z.n}</div><p class="lead" style="margin-top:8px">정답률 ${pct}%예요. ${z.miss.length?`틀린 ${z.miss.length}문제는 오답 노트에 담았어요.`:"모두 맞혔어요."}</p>
- <div class="row">${z.miss.length?`<button class="btn red" type="button" data-retry="1">틀린 문제만 바로 다시 풀기</button>`:""}<button class="btn" type="button" data-start="${z.code}">처음부터 다시</button><button class="btn" type="button" data-v="home">홈</button></div></section>
- ${z.miss.length?`<section><h3 style="font-size:20px;margin:0 0 8px">틀린 문제 해설</h3><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="item"><div>${esc(q.q)}</div><div class="note">정답 ${N[q.ans]} ${esc(q.o[q.ans])}</div><p style="margin:6px 0 0">${esc(q.e)}</p></div>`}).join("")}</div></section>`:""}`;
+ const z=view,pct=Math.round(z.ok/z.n*100),C=2*Math.PI*52;
+ return `<div class="card" style="text-align:center"><div class="mut">${esc(z.label)}</div>
+ <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="${pct>=60?"var(--ok)":"var(--r)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*pct/100} ${C}"/></svg><div><b>${pct}%</b><span>${z.ok} / ${z.n} 정답</span></div></div>
+ <p class="mut" style="margin:0 0 16px">${z.miss.length?`틀린 ${z.miss.length}문제는 오답 노트에 담았어요.`:"모두 맞혔어요. 멋져요!"}</p>
+ ${z.miss.length?`<button class="btn red" data-a="retry">${ic("redo")} 틀린 문제만 바로 다시 풀기</button><div style="height:10px"></div>`:""}
+ <div class="row2"><button class="btn" data-start="${z.code}">처음부터 다시</button><button class="btn" data-a="home">홈으로</button></div></div>
+ ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${N[q.ans]} ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
 }
-function mine(){
- const rows=UNITS.map(U=>{const r=unitRate(U.id);return `<tr><td>${esc(U.name)}</td><td>${r.d} / ${r.n}</td><td>${r.d?Math.round(r.ok/r.d*100)+"%":"–"}</td></tr>`}).join("");
- const u=window.HK?.user;
- return `<section><h2>내 기록</h2><p class="lead">${u?esc(u)+" 계정에 저장되고 있어요. 다른 기기에서 같은 계정으로 들어오면 이어서 풀 수 있어요.":"로그인하면 기록이 계정에 저장돼요. 지금은 이 브라우저에만 저장돼요."}</p>
- <table><thead><tr><th>단원</th><th>푼 문제</th><th>정답률</th></tr></thead><tbody>${rows}</tbody></table></section>`;
-}
+
 function render(){
- navMark();stats();
+ bar();
  const v=view.v;
- $("#app").innerHTML=v==="units"?units():v==="unit"?unit(view.u):v==="sets"?sets():v==="wrong"?wrong():v==="quiz"?quiz():v==="done"?done():v==="mine"?mine():home();
+ $("#app").innerHTML=v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="done"?done():home();
 }
 document.addEventListener("click",e=>{
- const b=e.target.closest("button");if(!b)return;
- if(b.id==="brand")return go({v:"home"});
- if(b.id==="next")return next();
- if(b.dataset.v)return go({v:b.dataset.v});
- if(b.dataset.unit)return go({v:"unit",u:+b.dataset.unit});
- if(b.dataset.start)return start(b.dataset.start);
- if(b.dataset.pick!==undefined)return pick(+b.dataset.pick);
- if(b.dataset.retry){const z=view;return go({v:"quiz",label:"틀린 문제 다시 풀기",code:"w",ids:z.miss.slice(),pos:0,pick:null,ok:0,miss:[]})}
+ const b=e.target.closest("button");if(!b||b.closest("#sheet"))return;
+ const d=b.dataset;
+ if(d.tab)return go({v:d.tab},"tab");
+ if(d.unit)return go({v:"unit",u:+d.unit,tab:"sum"},"push");
+ if(d.seg){view.tab=d.seg;return upd()}
+ if(d.start)return start(d.start);
+ if(d.pick!==undefined)return pick(+d.pick);
+ switch(d.a){
+  case"next":return next();
+  case"back":return back();
+  case"home":return go({v:"home"},"tab");
+  case"quit":{const z=view;if(z.pos===0&&z.pick===null){setLast(null);return back()}
+   return sheet("그만 풀까요?","지금까지 푼 문제 기록은 저장돼요. 홈에서 이어 풀 수 있어요.","그만 풀기",back)}
+  case"resume":{const L=getLast();if(!L)return;return go({v:"quiz",label:L.label,code:L.code,ids:L.ids,pos:L.pos,pick:null,ok:0,miss:[]},"push")}
+  case"retry":{const z=view;const nz={v:"quiz",label:"틀린 문제 다시 풀기",code:"w",ids:z.miss.slice(),pos:0,pick:null,ok:0,miss:[]};setLast(nz);return go(nz)}
+  case"login":return window.HK?.login?.();
+  case"logout":return sheet("로그아웃할까요?","이 휴대폰에 있는 기록은 그대로 남아요.","로그아웃",()=>window.HK?.logout?.());
+ }
 });
-document.addEventListener("keydown",e=>{if(view.v!=="quiz"||e.target.closest("input,textarea"))return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
-window.HK={get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[]};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render()};
-const boot=d=>{if(d&&d.v)view=d;render()};
-hot?.ready?hot.ready(boot):boot(hot?.data);
+document.addEventListener("keydown",e=>{if(view.v!=="quiz")return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
+
+window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[]};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
+try{history.replaceState({view},"")}catch(e){}
+render();
 }

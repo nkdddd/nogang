@@ -9,8 +9,8 @@
     messagingSenderId: "161378084495",
     appId: "1:161378084495:web:3bf34e83ced6461488b2fa"
   };
-  const HK = window.HK, btn = document.getElementById("login");
-  if (!HK || !window.firebase || !btn) return;
+  const HK = window.HK;
+  if (!HK || !window.firebase) return;
 
   // 두 기록 합치기: 문항마다 더 많이 푼 쪽을 쓰고, 오답 노트는 마지막에 틀린 문항만 남김
   function merge(a, b) {
@@ -28,19 +28,18 @@
   auth.languageCode = "ko";
   let ref = null, timer = null;
 
-  btn.hidden = false;
-  btn.onclick = async () => {
-    try {
-      if (auth.currentUser) { await auth.signOut(); return; }
-      const p = new firebase.auth.GoogleAuthProvider();
-      p.setCustomParameters({ prompt: "select_account" });
-      try { await auth.signInWithPopup(p); }
-      catch (e) {
-        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await auth.signInWithRedirect(p);
-        else throw e;
-      }
-    } catch (e) { console.warn("로그인 실패", e); alert("로그인하지 못했어요. 잠시 뒤 다시 해 주세요."); }
+  HK.login = async () => {
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: "select_account" });
+    try { await auth.signInWithPopup(p); }
+    catch (e) {
+      if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment" || e.code === "auth/cancelled-popup-request") {
+        try { await auth.signInWithRedirect(p); } catch (e2) { HK.toast("로그인하지 못했어요"); }
+      } else if (e.code !== "auth/popup-closed-by-user") { console.warn(e); HK.toast("로그인하지 못했어요"); }
+    }
   };
+  HK.logout = () => auth.signOut().then(() => HK.toast("로그아웃했어요"));
+  HK.rerender();
 
   HK.onSave = st => {
     if (!ref) return;
@@ -56,9 +55,8 @@
   };
 
   auth.onAuthStateChanged(async user => {
-    if (!user) { ref = null; HK.user = null; btn.textContent = "로그인"; HK.rerender(); return; }
-    btn.textContent = "로그아웃";
-    HK.user = user.displayName || user.email || "내";
+    if (!user) { ref = null; HK.user = null; HK.rerender(); return; }
+    HK.user = { name: user.displayName || (user.email || "").split("@")[0] || "나", photo: user.photoURL || "" };
     ref = db.doc(`planner/${user.uid}/apps/hanneunggeom`);
     try {
       const snap = await ref.get();
