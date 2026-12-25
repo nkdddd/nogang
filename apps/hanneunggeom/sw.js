@@ -1,5 +1,5 @@
 // 오프라인에서도 열리게: 먼저 인터넷에서 받고, 안 되면 저장해 둔 것을 씀
-const C = "hk-sim-v9";
+const C = "hk-sim-v10";
 const FILES = ["./", "index.html", "app.js", "data.js", "extra.js", "firebase.js", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -66,18 +66,20 @@ function closeSheet(){$("#sheet")?.remove()}
 
 /* 위쪽 바와 탭 */
 function bar(){
- const v=view.v,q=v==="quiz"||v==="done";
+ const v=view.v,q=v==="quiz"||v==="done"||v==="mock"||v==="mockdone";
  $("#bar").className="appbar"+(q?" quizbar":"");
- const titles={home:"한능검 심화",units:"단원 정리",sets:"실전 세트",wrong:"오답 노트",me:"내 정보",cards:"빈출 정답 카드"};
+ const titles={home:"한능검 심화",units:"단원 정리",sets:"실전",wrong:"오답 노트",me:"내 정보",cards:"빈출 정답 카드"};
  let left="",title="",right="";
  if(v==="quiz"){left=`<button class="ib" data-a="quit" aria-label="그만 풀기">${ic("close")}</button>`;title=esc(view.label)}
+ else if(v==="mock"){left=`<button class="ib" data-a="mquit" aria-label="그만 풀기">${ic("close")}</button>`;title="모의고사";right=`<span class="tm" id="mt">${mClock(mLeft(view))}</span>`}
+ else if(v==="mockdone"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="모의고사 결과"}
  else if(v==="done"){left=`<button class="ib" data-a="home" aria-label="닫기">${ic("close")}</button>`;title="결과"}
  else if(v==="unit"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title=esc(UNITS.find(x=>x.id===view.u).name)}
  else if(v==="cards"){left=`<button class="ib" data-a="back" aria-label="뒤로">${ic("back")}</button>`;title="빈출 정답 카드"}
  else{title=titles[v]||"한능검 심화";left=`<span style="width:8px"></span>`}
  if(!q){const u=window.HK?.user;right=`<button class="ib" data-tab="me" aria-label="내 정보"><span class="ava">${u?.photo?`<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">`:u?esc((u.name||"나")[0]):ic("me")}</span></button>`}
  $("#barIn").innerHTML=left+`<h1>${title}</h1>`+right;
- const p=v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
+ const p=v==="mock"?`<div class="prog"><i style="width:${Math.round(view.a.filter(x=>x!==null).length/view.ids.length*100)}%"></i></div>`:v==="quiz"?`<div class="prog"><i style="width:${Math.round((view.pos+(view.pick!==null?1:0))/view.ids.length*100)}%"></i></div>`:"";
  $("#bar").insertAdjacentHTML("beforeend",p);
  const tabV=v==="unit"?"units":v==="cards"?"home":v;
  $("#tabs").innerHTML=TABS.map(([k,l,i])=>`<button data-tab="${k}" ${tabV===k?'aria-current="page"':""}>${ic(i)}<span>${l}</span>${k==="wrong"&&st.wrong.length?`<em class="badge">${st.wrong.length}</em>`:""}</button>`).join("");
@@ -144,7 +146,10 @@ function cards(){
  <div class="dock">${f?`<div class="row2"><button class="btn" data-know="0">다시 볼래요</button><button class="btn pri" data-know="1">알아요</button></div>`:`<button class="btn" data-a="flip">정답 보기</button>`}</div>`;
 }
 function sets(){
- return `<div class="sec">실제 시험처럼 선사부터 현대까지 시대순</div>
+ const m=st.mock.m50,g=getMock(),gl=g?mLeft(g):0;
+ return `<div class="sec">실제 시험처럼 50문항 · 80분</div>
+ <div class="card mk"><b>실전 모의고사</b><p class="mut">단원 비중대로 50문항을 골라 80분 안에 풀어요. 끝나면 100점 만점 점수와 급수(70점 이상 2급)를 알려 줘요.</p>${m?`<p class="mk-s">최고 ${m.best}점 · 최근 ${m.last}점 (${grade(m.last)}) · ${m.n}회 응시</p>`:""}${gl?`<button class="btn pri" data-a="mresume">${ic("play",1)} 이어 풀기 · 남은 시간 ${Math.ceil(gl/60000)}분</button><div style="height:8px"></div><button class="btn" data-a="mock">새로 시작</button>`:`<button class="btn pri" data-a="mock">${ic("play",1)} 모의고사 시작</button>`}</div>
+ <div class="sec">실제 시험처럼 선사부터 현대까지 시대순</div>
  <div class="list">${SETS.map((s,i)=>{const r=rate(s);return `<button class="li" data-start="s${i}"><span class="num" style="background:var(--g)">${i+1}</span><span class="t"><b>실전 세트 ${i+1}</b><small>${s.length}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${Math.round(r.ok/r.n*100)}%"></i></span></span>${ic("chev")}</button>`}).join("")}
  <button class="li" data-start="r20"><span class="num" style="background:var(--r)">${ic("shuf")}</span><span class="t"><b>랜덤 모의 20문항</b><small>모든 단원에서 무작위로 골라요</small></span>${ic("chev")}</button></div>
  <p class="foot">세트 셋을 합치면 모든 문제를 한 번씩 풀어요. 실제 기출 50문항은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요.</p>`;
@@ -210,10 +215,61 @@ function done(){
  ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${q.ans+1}번 · ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
 }
 
+/* 모의고사 50문항 · 80분 */
+const MK="hk-sim-mock",MCNT=[3,4,3,7,4,5,7,9,5,3],MLIM=80*60*1000;
+const getMock=()=>{try{return JSON.parse(localStorage.getItem(MK)||"null")}catch(e){return null}};
+const setMock=z=>{try{z?localStorage.setItem(MK,JSON.stringify({ids:z.ids,a:z.a,t0:z.t0,pos:z.pos})):localStorage.removeItem(MK)}catch(e){}};
+const mLeft=z=>Math.max(0,z.t0+MLIM-Date.now());
+const mClock=ms=>{const s=Math.ceil(ms/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+const grade=s=>s>=80?"1급":s>=70?"2급":s>=60?"3급":"불합격";
+function mockStart(resume){
+ let z;
+ if(resume){const m=getMock();if(!m||!mLeft(m))return toast("이어 풀 모의고사가 없어요");z=Object.assign({v:"mock"},m)}
+ else{const ids=[];UNITS.forEach((U,i)=>{const a=unitQs(U.id);for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}ids.push(...a.slice(0,MCNT[i]).sort((x,y)=>x-y))});
+  z={v:"mock",ids,a:ids.map(()=>null),t0:Date.now(),pos:0}}
+ setMock(z);go(z,"push");
+}
+function mock(){
+ const z=view,id=z.ids[z.pos],q=QS[id],U=uOf(id),sel=z.a[z.pos],n=z.a.filter(x=>x!==null).length,last=z.pos+1===z.ids.length;
+ const ch=q.o.map((c,k)=>`<button class="choice ${sel===k?"sel":""}" data-mpick="${k}"><b>${k+1}</b><span>${esc(c)}</span></button>`).join("");
+ const grid=z.ids.map((x,i)=>`<button class="${z.a[i]!==null?"on":""} ${i===z.pos?"cur":""}" data-mgo="${i}">${i+1}</button>`).join("");
+ return `<div class="qmeta"><span>${z.pos+1} / ${z.ids.length} · ${esc(U.name)}</span><span class="pt">${q.p}점</span></div>
+ <p class="q">${esc(q.q)}</p>${q.d?`<div class="data">${esc(q.d)}</div>`:""}<div class="choices">${ch}</div>
+ <div class="sec">답안지 · ${n}/${z.ids.length} 표시</div><div class="mgrid">${grid}</div>
+ <button class="btn" data-a="msubmit" style="margin-top:12px">답안 제출하기</button>
+ <div class="dock"><div class="row2"><button class="btn" data-a="mprev" ${z.pos?"":"disabled"}>이전</button>${last?`<button class="btn pri" data-a="msubmit">제출하기</button>`:`<button class="btn pri" data-a="mnext">다음</button>`}</div></div>`;
+}
+function mockSubmit(auto){
+ const z=view;if(z.v!=="mock")return;
+ let tot=0,got=0;const miss=[],by={};
+ z.ids.forEach((id,i)=>{const q=QS[id],ok=z.a[i]===q.ans;tot+=q.p;const b=by[q.u]||(by[q.u]={n:0,ok:0});b.n++;
+  if(ok){got+=q.p;b.ok++}
+  const r=st.res[id]||{n:0,miss:0};r.n++;r.ok=ok;if(!ok)r.miss=(r.miss||0)+1;st.res[id]=r;
+  if(ok)st.wrong=st.wrong.filter(x=>x!==id);else{miss.push(id);if(!st.wrong.includes(id))st.wrong.push(id)}});
+ const score=Math.round(got/tot*100),m=st.mock.m50||{best:0,n:0};
+ st.mock.m50={best:Math.max(m.best||0,score),last:score,n:(m.n||0)+1,at:Date.now()};
+ save();setMock(null);
+ go({v:"mockdone",score,ok:z.ids.length-miss.length,n:z.ids.length,miss,by,auto,used:Math.min(MLIM,Date.now()-z.t0),a:z.a,ids:z.ids});
+}
+function mockdone(){
+ const z=view,g=grade(z.score),C=2*Math.PI*52,pass=z.score>=70;
+ const rows=UNITS.map(U=>{const b=z.by[U.id];return b?`<tr><td>${esc(U.name)}</td><td class="mut" style="text-align:right">${b.ok}/${b.n}</td><td>${Math.round(b.ok/b.n*100)}%</td></tr>`:""}).join("");
+ const weak=UNITS.filter(U=>z.by[U.id]).map(U=>({U,r:z.by[U.id].ok/z.by[U.id].n})).sort((a,b)=>a.r-b.r).slice(0,2).filter(x=>x.r<0.7);
+ return `<div class="card" style="text-align:center"><div class="mut">모의고사 50문항${z.auto?" · 시간 종료로 자동 제출":""}</div>
+ <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="${pass?"var(--ok)":"var(--r)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*z.score/100} ${C}"/></svg><div><b>${z.score}점</b><span>${g}</span></div></div>
+ <p style="margin:0 0 6px;font-weight:700">${z.score>=80?"1급 점수예요. 이대로만 가면 돼요!":z.score>=70?"2급 합격선(70점)을 넘었어요.":"2급까지 "+(70-z.score)+"점 남았어요."}</p>
+ <p class="mut" style="margin:0 0 16px">${z.ok}/${z.n}문항 정답 · 걸린 시간 ${Math.round(z.used/60000)}분${weak.length?` · 약한 단원: ${weak.map(x=>esc(x.U.name)).join(", ")}`:""}</p>
+ <div class="row2"><button class="btn" data-a="mock">새 모의고사</button><button class="btn" data-a="home">홈으로</button></div></div>
+ <p class="foot" style="margin-top:10px">점수는 배점(1~3점)을 반영해 100점 만점으로 바꾼 값이에요. 심화는 80점 이상 1급, 70점 이상 2급, 60점 이상 3급이에요.</p>
+ <div class="sec">단원별 결과</div><div class="card" style="padding:6px 16px"><table><tbody>${rows}</tbody></table></div>
+ ${z.miss.length?`<div class="sec">틀린 문제 해설 · ${z.miss.length}개 (오답 노트에 담았어요)</div><div class="list">${z.miss.map(id=>{const q=QS[id],i=z.ids.indexOf(id),my=z.a[i];return `<div class="wi"><div class="mut">${i+1}번 · ${q.p}점 · 내 답 ${my===null?"없음":(my+1)+"번"}</div><p>${esc(q.q)}</p><div class="a">정답 ${q.ans+1}번 · ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
+}
+setInterval(()=>{if(view.v!=="mock")return;const l=mLeft(view),t=$("#mt");if(t){t.textContent=mClock(l);t.classList.toggle("warn",l<5*60000)}if(!l)mockSubmit(true)},1000);
+
 function render(){
  bar();
  const v=view.v;
- $("#app").innerHTML=v==="cards"?cards():v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="done"?done():home();
+ $("#app").innerHTML=v==="cards"?cards():v==="units"?units():v==="unit"?unit():v==="sets"?sets():v==="wrong"?wrong():v==="me"?me():v==="quiz"?quiz():v==="mock"?mock():v==="mockdone"?mockdone():v==="done"?done():home();
 }
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b||b.closest("#sheet"))return;
@@ -227,8 +283,16 @@ document.addEventListener("click",e=>{
   view.i++;if(view.left)while(view.i<L.length&&st.card[L[view.i].key])view.i++;view.flip=false;return upd()}
  if(d.start)return start(d.start);
  if(d.pick!==undefined)return pick(+d.pick);
+ if(d.mpick!==undefined){view.a[view.pos]=+d.mpick;setMock(view);if(view.pos+1<view.ids.length){view.pos++;setMock(view);upd();window.scrollTo(0,0)}else upd();return}
+ if(d.mgo!==undefined){view.pos=+d.mgo;setMock(view);upd();window.scrollTo(0,0);return}
  switch(d.a){
   case"next":return next();
+  case"mock":return mockStart(false);
+  case"mresume":return mockStart(true);
+  case"mprev":if(view.pos>0){view.pos--;setMock(view);upd();window.scrollTo(0,0)}return;
+  case"mnext":if(view.pos+1<view.ids.length){view.pos++;setMock(view);upd();window.scrollTo(0,0)}return;
+  case"msubmit":{const n=view.a.filter(x=>x===null).length;return sheet("답안을 제출할까요?",n?"아직 "+n+"문항에 답하지 않았어요. 빈 문항은 틀린 것으로 채점해요.":"제출하면 바로 채점해요.","제출하기",()=>mockSubmit(false))}
+  case"mquit":return sheet("모의고사를 멈출까요?","표시한 답과 남은 시간은 저장돼요. 실전 탭에서 이어 풀 수 있고, 시간은 계속 흘러요.","멈추기",back);
   case"cards":return go({v:"cards",cu:0,i:0,flip:false},"push");
   case"flip":view.flip=!view.flip;return upd();
   case"cardre":view.i=0;view.left=false;view.flip=false;return upd();
@@ -243,7 +307,7 @@ document.addEventListener("click",e=>{
   case"logout":return sheet("로그아웃할까요?","이 휴대폰에 있는 기록은 그대로 남아요.","로그아웃",()=>window.HK?.logout?.());
  }
 });
-document.addEventListener("keydown",e=>{if(view.v!=="quiz")return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
+document.addEventListener("keydown",e=>{if(view.v==="mock"&&/^[1-5]$/.test(e.key)){const b=document.querySelector(`[data-mpick="${+e.key-1}"]`);b&&b.click();return}if(view.v!=="quiz")return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
 
 window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[],card:s.card||st.card||{},mock:s.mock||st.mock||{}};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
 try{history.replaceState({view},"")}catch(e){}

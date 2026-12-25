@@ -185,6 +185,16 @@ td:last-child{text-align:right;font-weight:700}
 .sheet>div{background:var(--card);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + var(--bot));animation:up .2s}
 .sheet h3{margin:0 0 6px;font-size:18px}
 .sheet p{margin:0 0 16px;color:var(--mut);font-size:14px;line-height:1.6}
+.choice.sel{border-color:var(--g);background:color-mix(in srgb,var(--g) 10%,var(--card))}
+.choice.sel b{background:var(--g);color:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.mgrid button{aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:12px;font-weight:700;color:var(--mut);padding:0}
+.mgrid button.on{background:var(--g2);color:var(--g);border-color:transparent}
+.mgrid button.cur{outline:2px solid var(--g);outline-offset:1px}
+.tm{font-variant-numeric:tabular-nums;font-weight:800;font-size:15px;padding:4px 10px;border-radius:99px;background:var(--g2);color:var(--g)}
+.tm.warn{background:var(--r);color:#fff}
+.mk p{margin:6px 0 12px;line-height:1.6}
+.mk .mk-s{font-weight:700;color:var(--g);margin:0 0 12px}
 </style>
 </head>
 <body>
