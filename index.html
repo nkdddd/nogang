@@ -822,6 +822,7 @@
   .badge .b-emo{font-size:24px;line-height:1;}
   .badge .b-name{font-size:10.5px;font-weight:var(--fw-bold);color:var(--slate);line-height:1.25;}
   .toast-wrap{position:fixed;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:80;pointer-events:none;}
+  .rep-seg{margin:0 16px 4px;flex:0 0 auto}
   .toast-act{pointer-events:auto;margin-left:12px;border:none;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:13px;font-weight:var(--fw-bold);padding:5px 11px;border-radius:999px;cursor:pointer}
   .toast{background:#1E2A4A;color:#fff;padding:11px 18px;border-radius:12px;font-weight:var(--fw-bold);font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:90%;animation:toastIn .22s ease;}
   .toast.good{background:#0E9F6E;} .toast.info{background:#6A58E6;} .toast.cheer{background:linear-gradient(135deg,#8E4EC6,#6A58E6);}
@@ -2932,7 +2933,7 @@ function drawNews(){
   hubShell("🔔 새 소식", L.length? L.map(([e,t,fn])=>hubItem(e,t,"눌러서 확인",fn)).join("") : `<div class="empty" style="padding:18px">새 소식이 없어요 🙂</div>`);
 }
 /* ----- 🔄 새 버전 알림: 휴대폰(홈 화면 앱)이 예전 화면을 붙들고 있을 때 ----- */
-const APP_VER="2026.12.25-2";
+const APP_VER="2026.12.25-3";
 async function checkAppVersion(){
   try{
     const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
@@ -3272,7 +3273,7 @@ function weeklySummary(tasks, days, cats, crit){
 }
 async function drawWeekReport(){
   document.getElementById("drawerRoot").innerHTML=`<div class="overlay"><div class="drawer wide">
-    <div class="drawer-head"><button class="icon-btn sm" onclick="drawStatus()" title="학습 현황으로">←</button><h3 style="flex:1">📋 주간 마감 리포트</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>
+    <div class="drawer-head"><h3 style="flex:1">📊 학습 리포트</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>${repTabs("week")}
     <div class="drawer-body"><div class="empty">불러오는 중…</div></div></div></div>`;
   const days=charWeekDays(), label=weekPhase().label;
   const isParent=state.profile.role==="parent";
@@ -3644,9 +3645,11 @@ function setDiaryMood(ds, mood){
 }
 state.archive=null;
 async function drawArchive(targetUid, targetName){
-  const uid=targetUid||state.ownerUid, name=targetName||state.ownerName;
+  // 부모가 자기 화면에서 열면 (빈) 부모 기록 대신 첫 자녀부터
+  const k0=!targetUid && state.profile.role==="parent" && !state.viewingChild && (state.children||[]).find(c=>c.exists!==false);
+  const uid=targetUid||(k0? k0.uid : state.ownerUid), name=targetName||(k0? k0.name : state.ownerName);
   document.getElementById("drawerRoot").innerHTML=`<div class="overlay"><div class="drawer wide">
-    <div class="drawer-head"><button class="icon-btn sm" onclick="${state.profile.role==="parent"?"drawManage()":"drawStatus()"}" title="뒤로">←</button><h3 style="flex:1">📚 학습 다이어리</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>
+    <div class="drawer-head"><h3 style="flex:1">📊 학습 리포트</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>${repTabs("diary")}
     <div class="drawer-body"><div class="empty">불러오는 중…</div></div></div></div>`;
   let tasks=[], cats={subjects:[]}, diary={};
   try{
@@ -4053,15 +4056,14 @@ function hubShell(title, body){
       <div class="drawer-body">${body}</div>
     </div></div>`;
 }
-// 📊 학습 현황
-function drawStatus(){
-  hubShell("📊 학습 현황", `
-    <div style="font-size:12.5px;color:#64748B;margin-bottom:12px">지금까지의 학습을 확인합니다.</div>
-    ${hubItem("📊","대시보드","이행률 · 이번 달 지킨 날 · 과목별 시간","openDrawer('dash')")}
-    ${hubItem("📋","주간 마감 리포트","이번 주 요약 · 부족한 과목 점검","drawWeekReport()")}
-    ${hubItem("📚","학습 다이어리","주간·월간 기록과 복기 내용 되돌아보기","drawArchive()")}
-  `);
+// 📊 학습 리포트 — 주간 결산 · 전체 누적(대시보드) · 다이어리 · (부모) 자녀 비교를 탭 하나로
+function repTabs(k){
+  const pSelf=state.profile.role==="parent" && !state.viewingChild;   // 부모 자기 화면: '전체'(부모 본인 누적)는 비어 있어서 빼고 자녀 비교
+  const T=[["week","이번 주","drawWeekReport()"], ...(pSelf? [] : [["all","전체","openDrawer('dash')"]]), ["diary","다이어리","drawArchive()"]];
+  if(pSelf) T.push(["kids","자녀 비교","drawReport()"]);
+  return `<div class="seg rep-seg">${T.map(([id,l,f])=>`<button class="${id===k?"on":""}" onclick="${f}">${l}</button>`).join("")}</div>`;
 }
+function drawStatus(){ drawWeekReport(); }
 // 💰 보상
 function drawRewards(){
   const isParent=state.profile.role==="parent";
@@ -4076,8 +4078,7 @@ function drawManage(){
   if(isParent){
     hubShell("📈 자녀 관리", `
       <div style="font-size:12.5px;color:#64748B;margin-bottom:12px">자녀별 학습 현황을 확인하고 관리합니다.</div>
-      ${hubItem("📈","자녀 학습 리포트","일·주·월 평균 학습시간과 과목·단원","drawReport()")}
-      ${hubItem("📚","자녀 학습 다이어리","자녀별 주간·월간 기록 열람","drawArchive()")}
+      ${hubItem("📊","학습 리포트","이번 주 결산 · 전체 · 다이어리 · 자녀 비교","drawWeekReport()")}
       ${hubItem("✅","지킨 날 인정 · 확인","아이를 믿기 · 앱 확인 · 부모님 확인 · 최근 14일","drawKeptRule()")}
       ${hubItem("🏆","이번 주 공부 순위","전체 · 우리 가족","drawRanks()")}
       ${hubItem("👨‍👩‍👦","자녀 계정 관리","자녀 코드 등록 · 연결 해제","openDrawer('settings')")}
@@ -4900,10 +4901,7 @@ function renderRecord(){
       recRow("🔔","새 소식","대화 · 친구 · 응원 소식 모아 보기","drawNews()",newsTotal())],
     anal:[recRow("🔎","학습 점검",isParent? "완료한 학습 확인 · ✓ △ ✗ · 한마디" : "점검 결과 · 부모님 확인 · 🧠 AI 점검","drawMgrCheck()"),
       recRow("❓","질문 · 도움이 필요한 부분","공부 끝낼 때 적은 질문 모아 보기","drawHelpList()"),
-      recRow("📊","학습 대시보드","전체 누적 · 이행률 · 과목별 시간","openDrawer('dash')"),
-      recRow("📋","주간 마감 리포트","이번 주 돌아보기 · 부족한 과목","drawWeekReport()"),
-      recRow("📚","학습 다이어리","주간 · 월간 복기 기록","drawArchive()"),
-      isParent? recRow("📈","자녀 학습 리포트","일 · 주 · 월 평균, 자녀별 비교","drawReport()") : "",
+      recRow("📊","학습 리포트",`이번 주 결산 · 전체 누적 · 다이어리${isParent? " · 자녀 비교" : ""}`,"drawWeekReport()"),
       recRow("✅", isParent? "지킨 날 인정 · 확인" : "지킨 날 확인", isParent? "인정 방법 고르기 · 날마다 확인" : "부모님이 정한 방법 · 최근 14일","drawKeptRule()")],
     money:[recRow("💰","용돈 정산","이번 주 달성도 · 지급 내역","openDrawer('allowance')"),
       recRow("🚀","부스터 모드",activeExam()? "ON · 하루 최대 인정 시간 늘어남" : "시험 공부할 때 켜요 · 하루 최대 인정 시간 ↑","drawBooster()")],
@@ -6746,7 +6744,7 @@ async function drawDashboard(){
   document.getElementById("drawerRoot").innerHTML=`
     <div class="overlay" onclick="if(event.target===this)closeDrawer()">
     <div class="drawer wide">
-      <div class="drawer-head"><h3>학습 대시보드${state.viewingChild?` · ${esc(state.ownerName)}`:""}</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>
+      <div class="drawer-head"><h3>📊 학습 리포트${state.viewingChild?` · ${esc(state.ownerName)}`:""}</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>${repTabs("all")}
       <div class="drawer-body">
         <div class="dash-cards">
           <div class="dash-stat"><div class="ic">✅</div><div class="big">${rate}%</div><div class="l">누적 이행률</div></div>
@@ -6758,10 +6756,6 @@ async function drawDashboard(){
         <div style="display:flex;gap:6px;margin-bottom:6px">
           <button class="ghost-btn" style="flex:1" onclick="drawBadges()">🏅 나의 뱃지</button>
           <button class="ghost-btn" style="flex:1" onclick="drawHabits()">🌱 66일 습관</button>
-        </div>
-        <div class="dash-section">바로가기</div>
-        <div style="display:flex;gap:6px;margin-bottom:6px">
-          <button class="ghost-btn" style="flex:1" onclick="drawArchive()">📚 학습 다이어리</button>
         </div>
         <div class="dash-section">최근 7일 이행률</div>
         <div class="spark">${spark}</div>
@@ -7276,7 +7270,7 @@ function calcStudyStats(tasks){
 function hmFmt(min){ min=Number(min)||0; const h=Math.floor(min/60),m2=min%60; return h? `${h}시간 ${m2?m2+"분":""}`.trim() : `${m2}분`; }
 async function drawReport(){
   document.getElementById("drawerRoot").innerHTML=`<div class="overlay"><div class="drawer wide">
-    <div class="drawer-head"><button class="icon-btn sm" onclick="drawManage()" title="자녀 관리로">←</button><h3 style="flex:1">📈 자녀 학습 리포트</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>
+    <div class="drawer-head"><h3 style="flex:1">📊 학습 리포트</h3><button class="icon-btn sm" onclick="closeDrawer()">✕</button></div>${repTabs("kids")}
     <div class="drawer-body"><div class="empty">불러오는 중…</div></div></div></div>`;
   const targets = state.children.filter(c=>c.exists!==false);
   let body="";
