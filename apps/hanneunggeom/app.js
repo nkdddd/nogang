@@ -84,6 +84,7 @@ function issuesFor(q){const txt=q.q+" "+q.d+" "+q.c.join(" ");
 function qtype(q){
  if(/사이|시기에 있었던|이후|이전|순서/.test(q.q))return "시기 판단 문제예요. 선지마다 연도를 떠올려 두 사건 밖에 있는 것을 지우세요. 실전 탭의 연표 훈련으로 따로 연습할 수 있어요.";
  if(/옳지 않은/.test(q.q))return "'옳지 않은 것' 문제예요. 네 개는 같은 시대·대상이고 하나만 다른 시대 것이에요.";
+ if(/'왕'|국왕/.test(q.q))return "왕 문제예요. 사료 속 단서로 왕을 정한 뒤, 바로 앞뒤 왕의 업적이 오답으로 섞여 있는지 확인하세요.";
  if(/'그'|인물|사람/.test(q.q))return "인물 문제예요. 그 사람의 대표 업적 두세 개를 묶어 외우세요. 같은 시대 다른 인물의 업적이 오답으로 나와요.";
  return ""}
 function extraExp(q){const is=issuesFor(q),t=qtype(q);
