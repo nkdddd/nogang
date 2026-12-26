@@ -23,7 +23,14 @@
     const card = Object.assign({}, (a && a.card) || {}, (b && b.card) || {});
     const mock = Object.assign({}, (a && a.mock) || {});
     for (const [k, m] of Object.entries((b && b.mock) || {})) if (!mock[k] || (m.best || 0) > (mock[k].best || 0)) mock[k] = m;
-    return { res, wrong, card, mock };
+    // 게임 기록: 경험치가 많은 쪽을 쓰고, 공부한 날과 배지는 합침
+    const ga = (a && a.g) || {}, gb = (b && b.g) || {};
+    const g = Object.assign({}, (ga.xp || 0) >= (gb.xp || 0) ? ga : gb);
+    g.days = Object.assign({}, gb.days || {}, ga.days || {});
+    for (const [k, v] of Object.entries(gb.days || {})) g.days[k] = Math.max(v, (ga.days || {})[k] || 0);
+    g.badges = Object.assign({}, gb.badges || {}, ga.badges || {});
+    g.best = Math.max(ga.best || 0, gb.best || 0);
+    return { res, wrong, card, mock, g };
   }
 
   try { firebase.initializeApp(firebaseConfig); } catch (e) { console.warn(e); return; }
@@ -50,7 +57,7 @@
     timer = setTimeout(() => {
       const vals = Object.values(st.res);
       ref.set({
-        res: st.res, wrong: st.wrong, card: st.card || {}, mock: st.mock || {},
+        res: st.res, wrong: st.wrong, card: st.card || {}, mock: st.mock || {}, g: st.g || {},
         summary: { solved: vals.length, correct: vals.filter(r => r.ok).length, wrong: st.wrong.length },
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true }).catch(e => console.warn("저장 실패", e));

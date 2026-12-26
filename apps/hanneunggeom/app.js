@@ -32,15 +32,63 @@ const CARD_L=(typeof CARDS!=="undefined"?CARDS:[]).map((c,i)=>Object.assign(c,{i
 const cardsOf=u=>CARD_L.filter(c=>!u||c.u===u);
 
 const KEY="hk-sim-v1",LAST="hk-sim-last";
-let st={res:{},wrong:[],card:{},mock:{}};
+let st={res:{},wrong:[],card:{},mock:{},g:{}};
 try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.res)st=Object.assign(st,x)}catch(e){}
-st.card=st.card||{};st.mock=st.mock||{};
+st.card=st.card||{};st.mock=st.mock||{};st.g=Object.assign({xp:0,days:{},badges:{},solved:0,best:0},st.g||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};window.HK?.onSave?.(st)};
 const getLast=()=>{try{return JSON.parse(localStorage.getItem(LAST)||"null")}catch(e){return null}};
 const setLast=z=>{try{z?localStorage.setItem(LAST,JSON.stringify({label:z.label,code:z.code,ids:z.ids,pos:z.pos})):localStorage.removeItem(LAST)}catch(e){}};
 
 const TABS=[["home","홈","home"],["units","단원","book"],["sets","실전","test"],["wrong","오답","wrong"],["me","내 정보","me"]];
 let view={v:"home",d:0};
+
+/* 게임: 경험치·레벨·연속 학습·오늘의 미션·배지·단원 별점 */
+const TITLES=["서당 학동","서당 학동","유생","유생","생원","생원","진사","진사","급제","급제","홍문관 학사","홍문관 학사","대제학"];
+const dkey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>dkey(new Date());
+const lvl=()=>Math.floor((st.g.xp||0)/200)+1;
+const title=l=>TITLES[Math.min(l-1,TITLES.length-1)];
+function dayRec(){const t=today();let d=st.g.d;if(!d||d.date!==t)d=st.g.d={date:t,n:0,cur:0,mx:0,cards:0,done:[]};return d}
+function streak(){let n=0;const d=new Date();if(!st.g.days[today()])d.setDate(d.getDate()-1);while(st.g.days[dkey(d)]){n++;d.setDate(d.getDate()-1)}return n}
+const MISSIONS=[{id:"m1",t:"문제 10개 풀기",goal:10,get:d=>d.n,xp:30},{id:"m2",t:"3문제 연속으로 맞히기",goal:3,get:d=>d.mx,xp:20},{id:"m3",t:"빈출 카드 10장 넘기기",goal:10,get:d=>d.cards,xp:20}];
+const BADGES=[["first","첫걸음","첫 문제를 풀었어요"],["c5","5연속","5문제 연속 정답"],["c10","10연속","10문제 연속 정답"],["s3","3일 연속","3일 연속으로 공부"],["s7","7일 연속","7일 연속으로 공부"],["n100","100문제","누적 100문제 풀기"],["all","전 범위","모든 문제를 한 번씩"],["star3","단원 정복","한 단원에서 별 세 개"],["mock70","2급 합격선","모의고사 70점 이상"],["mock80","1급 실력","모의고사 80점 이상"],["tl8","연표 달인","연표 훈련 8개 이상"],["cardall","카드 마스터","빈출 카드를 모두 알아요"]];
+function stars(u){const r=rate(unitQs(u));if(!r.d)return 0;const s=r.d/r.n,a=r.ok/r.d;return s>=0.9&&a>=0.8?3:s>=0.7&&a>=0.6?2:s>=0.3?1:0}
+const starTxt=n=>"★".repeat(n)+"☆".repeat(3-n);
+function gain(xp,act){
+ const g=st.g,d=dayRec(),before=lvl(),msg=[];
+ g.xp=(g.xp||0)+xp;g.days[d.date]=(g.days[d.date]||0)+1;
+ if(act)act(d);
+ MISSIONS.forEach(m=>{if(!d.done.includes(m.id)&&m.get(d)>=m.goal){d.done.push(m.id);g.xp+=m.xp;msg.push("미션 완료: "+m.t+" +"+m.xp+"XP")}});
+ const all=rate(QS.map(q=>q.id)),sk=streak(),mb=st.mock.m50?.best||0;
+ const cond={first:all.d>=1,c5:(g.best||0)>=5,c10:(g.best||0)>=10,s3:sk>=3,s7:sk>=7,n100:(g.solved||0)>=100,all:all.d>=all.n,star3:UNITS.some(U=>stars(U.id)===3),mock70:mb>=70,mock80:mb>=80,tl8:(st.mock.tl?.best||0)>=8,cardall:CARD_L.length>0&&CARD_L.every(c=>st.card[c.key])};
+ BADGES.forEach(([id,n])=>{if(cond[id]&&!g.badges[id]){g.badges[id]=today();msg.push("배지 획득: "+n)}});
+ if(lvl()>before)msg.push("레벨 업! Lv."+lvl()+" "+title(lvl()));
+ msg.forEach((m,i)=>setTimeout(()=>toast(m),600+2000*i));
+}
+function lvlBar(){const x=st.g.xp||0,l=lvl(),inL=x%200,sk=streak();
+ return `<div class="lv"><div class="lvt"><b>Lv.${l} ${title(l)}</b><span>${sk?`연속 ${sk}일째 공부 중`:"오늘 첫 문제를 풀어 보세요"}</span></div><div class="lvb"><i style="width:${inL/2}%"></i></div><small>${x} XP · 다음 레벨까지 ${200-inL}XP</small></div>`}
+function missions(){const d=dayRec();
+ return `<div class="sec">오늘의 미션 · ${d.done.length}/3 완료</div><div class="card ms">${MISSIONS.map(m=>{const v=Math.min(m.goal,m.get(d)),ok=d.done.includes(m.id);
+  return `<div class="mi ${ok?"on":""}"><span class="ck">${ok?"✓":""}</span><div class="mt"><b>${m.t}</b><div class="lvb"><i style="width:${v/m.goal*100}%"></i></div></div><small>${ok?"완료":v+"/"+m.goal}<br>+${m.xp}XP</small></div>`}).join("")}</div>`}
+function stageMap(){
+ const cur=(UNITS.find(U=>stars(U.id)<2)||UNITS[UNITS.length-1]).id,total=UNITS.reduce((a,U)=>a+stars(U.id),0);
+ const cells=UNITS.map((U,i)=>{const row=Math.floor(i/5),col=row%2?4-i%5:i%5,s=stars(U.id);
+  return `<button class="tile s${s} ${U.id===cur?"cur":""}" data-unit="${U.id}" style="grid-row:${row+1};grid-column:${col+1};--c:${COL[i]}" aria-label="${U.id}단원 ${esc(U.name)} 별 ${s}개"><span class="tn">${U.id}</span><span class="ts">${starTxt(s)}</span>${U.id===cur?`<span class="me">여기</span>`:""}</button>`}).join("");
+ return `<div class="sec">단원 지도 · 별 ${total}/30</div><div class="map3d"><div class="board">${cells}</div></div>
+ <p class="mut maphint">칸을 누르면 그 단원으로 가요. 단원 문제의 70%를 풀고 60%를 맞히면 별 두 개, 90%를 풀고 80%를 맞히면 별 세 개예요.</p>`}
+
+/* 해설 보강: 헷갈리는 쟁점과 문항 유형 팁 */
+const ISS=typeof ISSUES!=="undefined"?ISSUES:[];
+function issuesFor(q){const txt=q.q+" "+q.d+" "+q.c.join(" ");
+ return ISS.map(s=>{const h=s.k.filter(k=>txt.includes(k)).length;return {s,h,n:h+(s.u===q.u?1.5:0)}}).filter(x=>x.h>=(x.s.u===q.u?1:2)).sort((a,b)=>b.n-a.n).slice(0,1).map(x=>x.s)}
+function qtype(q){
+ if(/사이|시기에 있었던|이후|이전|순서/.test(q.q))return "시기 판단 문제예요. 선지마다 연도를 떠올려 두 사건 밖에 있는 것을 지우세요. 실전 탭의 연표 훈련으로 따로 연습할 수 있어요.";
+ if(/옳지 않은/.test(q.q))return "'옳지 않은 것' 문제예요. 네 개는 같은 시대·대상이고 하나만 다른 시대 것이에요.";
+ if(/'그'|인물|사람/.test(q.q))return "인물 문제예요. 그 사람의 대표 업적 두세 개를 묶어 외우세요. 같은 시대 다른 인물의 업적이 오답으로 나와요.";
+ return ""}
+function extraExp(q){const is=issuesFor(q),t=qtype(q);
+ return (t||q.p===3?`<div class="tip">${q.p===3?`<b>고난도 3점</b> `:""}${esc(t||"강사들이 고난도로 꼽는 배점이에요. 해설의 비교 묶음까지 함께 봐 두세요.")}</div>`:"")+is.map(s=>`<div class="iss"><b>헷갈리는 쟁점 · ${esc(s.t)}</b><p>${esc(s.x)}</p></div>`).join("")}
+
 
 /* 화면 이동: 휴대폰 뒤로 가기와 맞춤 */
 function go(v,mode){
@@ -96,7 +144,7 @@ function home(){
  const pct=all.d?Math.round(all.ok/all.d*100):0;
  const tot=UNITS.reduce((a,U)=>a+parseFloat(U.share),0);
  return `<div class="hello"><span class="dd">${EXAM.n}회 시험 ${dd>0?"D-"+dd:dd===0?"D-DAY":"끝"}</span>
- <h2>${all.d?"오늘도 한 세트 해볼까요?":"첫 문제부터 시작해요"}</h2><p>최근 심화 66~81회 기출을 바탕으로 만든 변형 문제 ${QS.length}개</p>
+ <h2>${all.d?"오늘도 한 세트 해볼까요?":"첫 문제부터 시작해요"}</h2><p>최근 심화 66~81회 기출을 바탕으로 만든 변형 문제 ${QS.length}개</p>${lvlBar()}
  <div class="hstats"><div><b>${all.d}</b><span>푼 문제</span></div><div><b>${all.d?pct+"%":"–"}</b><span>정답률</span></div><div><b>${st.wrong.length}</b><span>오답 노트</span></div></div>
  ${last&&last.pos<last.ids.length?`<button class="btn" data-a="resume">${ic("play",1)} 이어 풀기 · ${esc(last.label)} ${last.pos+1}/${last.ids.length}</button>`:`<button class="btn" data-start="s0">${ic("play",1)} 실전 세트 1 시작</button>`}</div>
  <div class="quick">
@@ -104,15 +152,15 @@ function home(){
   <button data-start="w" ${st.wrong.length?"":"data-empty"}><span class="qi r">${ic("redo")}</span>틀린 문제<br>다시 풀기</button>
   <button data-a="cards"><span class="qi">${ic("card")}</span>빈출 정답<br>카드</button>
  </div>
- <div class="sec">시대별 출제 비중</div>
+ ${missions()}${stageMap()}<div class="sec">시대별 출제 비중</div>
  <div class="card"><b>근대와 일제강점기가 3분의 1이에요</b><div class="mut">최근 심화 7개 회차(75~81회) 350문항 기준</div>
  <div class="share">${UNITS.map((U,i)=>`<i style="flex:${parseFloat(U.share)/tot};background:${COL[i]}"></i>`).join("")}</div>
  <div class="lg">${UNITS.map((U,i)=>`<span><i style="background:${COL[i]}"></i>${esc(U.name.split("(")[0])} ${U.share}</span>`).join("")}</div></div>
- <div class="sec">단원별로 풀기</div>${unitList()}
+
  <p class="foot">문제는 한국사능력검정시험 심화 기출의 출제 경향을 바탕으로 새로 만든 변형 문제예요. 실제 기출은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요.</p>`;
 }
 function unitList(){
- return `<div class="list">${UNITS.map((U,i)=>{const r=rate(unitQs(U.id));return `<button class="li" data-unit="${U.id}"><span class="num" style="background:${COL[i]}">${U.id}</span><span class="t"><b>${esc(U.name)}</b><small>비중 ${U.share} · ${r.n}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${r.n?Math.round(r.ok/r.n*100):0}%"></i></span></span>${ic("chev")}</button>`}).join("")}</div>`;
+ return `<div class="list">${UNITS.map((U,i)=>{const r=rate(unitQs(U.id));return `<button class="li" data-unit="${U.id}"><span class="num" style="background:${COL[i]}">${U.id}</span><span class="t"><b>${esc(U.name)}</b><small><span class="st">${starTxt(stars(U.id))}</span> 비중 ${U.share} · ${r.n}문항 · ${r.d?`정답 ${r.ok}/${r.d}`:"아직 안 풀었어요"}</small><span class="bar"><i style="width:${r.n?Math.round(r.ok/r.n*100):0}%"></i></span></span>${ic("chev")}</button>`}).join("")}</div>`;
 }
 function units(){return `<div class="sec">단원마다 핵심 정리 · 키워드 · 함정 · 강의</div>${unitList()}`}
 function vids(u){
@@ -124,12 +172,12 @@ function vids(u){
 }
 function unit(){
  const u=view.u,U=UNITS.find(x=>x.id===u),i=UNITS.indexOf(U),r=rate(unitQs(u)),tab=view.tab||"sum";
- const body=tab==="sum"?U.sum.map(s=>s.startsWith("## ")?`<h3 class="sh">${esc(s.slice(3))}</h3>`:`<ul class="sum"><li>${esc(s)}</li></ul>`).join("")
+ const body=tab==="iss"?(ISS.filter(s=>s.u===u).map(s=>`<div class="iss"><b>${esc(s.t)}</b><p>${esc(s.x)}</p></div>`).join("")||`<p class="mut" style="margin:0">이 단원 쟁점은 준비 중이에요.</p>`):tab==="sum"?U.sum.map(s=>s.startsWith("## ")?`<h3 class="sh">${esc(s.slice(3))}</h3>`:`<ul class="sum"><li>${esc(s)}</li></ul>`).join("")
   :tab==="card"?cardList(u)
   :tab==="key"?`<div class="chips">${U.keys.map(k=>`<span>${esc(k)}</span>`).join("")}</div><div class="trap" style="margin-top:16px"><b>함정 주의</b>${esc(U.trap)}</div>`
   :vids(u);
  return `<div class="uhead"><span class="num" style="background:${COL[i]}">${U.id}</span><div><div class="mut">출제 비중 ${U.share} · ${r.n}문항</div><h2>${esc(U.name)}</h2></div></div>
- <div class="seg" role="group">${[["sum","핵심 정리"],["card","빈출 정답"],["key","키워드·함정"],["vid","강의"]].map(([k,l])=>`<button data-seg="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>
+ <div class="seg" role="group">${[["sum","정리"],["iss","쟁점"],["card","빈출"],["key","함정"],["vid","강의"]].map(([k,l])=>`<button data-seg="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>
  <div class="card">${body}</div>
  <div class="dock"><button class="btn pri" data-start="u${u}">${ic("play",1)} 이 단원 ${r.n}문항 풀기${r.d?` · 정답 ${r.ok}/${r.d}`:""}</button></div>`;
 }
@@ -173,6 +221,8 @@ function me(){
  ${u?"":`<p class="mut" style="margin:10px 0 0">우리집 학습플래너와 같은 계정이에요. 로그인하면 다른 기기에서도 이어서 풀 수 있어요.</p>`}</div>
  <div class="sec">내 기록 · ${all.d}/${all.n}문제 · 정답률 ${all.d?Math.round(all.ok/all.d*100)+"%":"–"}</div>
  <div class="card" style="padding:6px 16px"><table><tbody>${rows}</tbody></table></div>
+ <div class="sec">레벨</div><div class="card lvc">${lvlBar()}</div>
+ <div class="sec">배지 · ${Object.keys(st.g.badges).length}/${BADGES.length}</div><div class="badges">${BADGES.map(([id,n,dsc])=>`<div class="bd ${st.g.badges[id]?"on":""}"><b>${n}</b><small>${dsc}</small></div>`).join("")}</div>
  <div class="sec">홈 화면에 앱으로 추가</div>
  <div class="card mut" style="line-height:1.7">아이폰: 사파리 아래쪽 공유 버튼 → <b>홈 화면에 추가</b><br>안드로이드: 크롬 오른쪽 위 ⋮ → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></div>
  <p class="foot">문제는 한국사능력검정시험 심화 기출의 출제 경향을 바탕으로 새로 만든 변형 문제예요. 실제 기출은 국사편찬위원회 <a href="https://www.historyexam.go.kr/practice" target="_blank" rel="noopener">기출문제 풀기</a>에서 풀 수 있어요. 강의: <a href="${CH}" target="_blank" rel="noopener">교과서 역사 한 장</a></p>`;
@@ -193,7 +243,7 @@ function quiz(){
  const z=view,id=z.ids[z.pos],q=QS[id],U=uOf(id),pk=z.pick;
  const ch=q.o.map((c,k)=>{let cls="";if(pk!==null){if(k===q.ans)cls="ok";else if(k===pk)cls="no"}return `<button class="choice ${cls}" data-pick="${k}" ${pk!==null?"disabled":""}><b>${k+1}</b><span>${esc(c)}</span></button>`}).join("");
  const ok=pk===q.ans;
- const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+(q.ans+1)+"번"}</strong><p>${esc(q.e)}</p></div>`;
+ const exp=pk===null?"":`<div class="exp ${ok?"okk":"no"}" role="status"><strong>${ok?"정답이에요":"틀렸어요 · 정답 "+(q.ans+1)+"번"}</strong>${ok&&z.combo>=2?`<span class="combo">${z.combo}연속!</span>`:""}<span class="xpg">+${z.xp||0}XP</span><p>${esc(q.e)}</p>${extraExp(q)}</div>`;
  return `<div class="qmeta"><span>${z.pos+1} / ${z.ids.length} · ${esc(U.name)}</span><span class="pt">${q.p}점</span></div>
  <p class="q">${esc(q.q)}</p>${q.d?`<div class="data">${esc(q.d)}</div>`:""}<div class="choices">${ch}</div>${exp}
  <div class="dock">${pk===null?`<button class="btn" disabled>답을 골라 주세요</button>`:`<button class="btn pri" data-a="next">${z.pos+1<z.ids.length?"다음 문제":"결과 보기"}</button>`}</div>`;
@@ -202,19 +252,22 @@ function pick(k){
  const z=view;if(z.pick!==null)return;const id=z.ids[z.pos],q=QS[id];z.pick=k;const ok=k===q.ans;
  const r=st.res[id]||{n:0,miss:0};r.n++;r.ok=ok;if(!ok)r.miss=(r.miss||0)+1;st.res[id]=r;
  if(ok){z.ok++;st.wrong=st.wrong.filter(x=>x!==id)}else{z.miss.push(id);if(!st.wrong.includes(id))st.wrong.push(id);navigator.vibrate?.(40)}
+ z.combo=ok?(z.combo||0)+1:0;st.g.solved=(st.g.solved||0)+1;if(z.combo>(st.g.best||0))st.g.best=z.combo;
+ z.xp=ok?5*q.p+(z.combo>=3?5:0):1;z.gx=(z.gx||0)+z.xp;
+ gain(z.xp,d=>{d.n++;d.cur=ok?(d.cur||0)+1:0;d.mx=Math.max(d.mx,d.cur)});
  save();upd();
  requestAnimationFrame(()=>$(".exp")?.scrollIntoView({behavior:"smooth",block:"nearest"}));
 }
 function next(){
  const z=view;
  if(z.pos+1<z.ids.length){z.pos++;z.pick=null;setLast(z);go(z);window.scrollTo(0,0)}
- else{setLast(null);go({v:"done",label:z.label,code:z.code,n:z.ids.length,ok:z.ok,miss:z.miss})}
+ else{setLast(null);go({v:"done",label:z.label,code:z.code,n:z.ids.length,ok:z.ok,miss:z.miss,gx:z.gx||0})}
 }
 function done(){
  const z=view,pct=Math.round(z.ok/z.n*100),C=2*Math.PI*52;
  return `<div class="card" style="text-align:center"><div class="mut">${esc(z.label)}</div>
  <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="${pct>=60?"var(--ok)":"var(--r)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*pct/100} ${C}"/></svg><div><b>${pct}%</b><span>${z.ok} / ${z.n} 정답</span></div></div>
- <p class="mut" style="margin:0 0 16px">${z.miss.length?`틀린 ${z.miss.length}문제는 오답 노트에 담았어요.`:"모두 맞혔어요. 멋져요!"}</p>
+ <p class="xpl">+${z.gx||0} XP · Lv.${lvl()} ${title(lvl())}</p><p class="mut" style="margin:0 0 16px">${z.miss.length?`틀린 ${z.miss.length}문제는 오답 노트에 담았어요.`:"모두 맞혔어요. 멋져요!"}</p>
  ${z.miss.length?`<button class="btn red" data-a="retry">${ic("redo")} 틀린 문제만 바로 다시 풀기</button><div style="height:10px"></div>`:""}
  <div class="row2"><button class="btn" data-start="${z.code}">처음부터 다시</button><button class="btn" data-a="home">홈으로</button></div></div>
  ${z.miss.length?`<div class="sec">틀린 문제 해설</div><div class="list">${z.miss.map(id=>{const q=QS[id];return `<div class="wi"><p>${esc(q.q)}</p><div class="a">정답 ${q.ans+1}번 · ${esc(q.o[q.ans])}</div><p class="mut" style="font-size:14px;line-height:1.65">${esc(q.e)}</p></div>`}).join("")}</div>`:""}`;
@@ -288,7 +341,7 @@ function mockSubmit(auto){
   const r=st.res[id]||{n:0,miss:0};r.n++;r.ok=ok;if(!ok)r.miss=(r.miss||0)+1;st.res[id]=r;
   if(ok)st.wrong=st.wrong.filter(x=>x!==id);else{miss.push(id);if(!st.wrong.includes(id))st.wrong.push(id)}});
  const score=Math.round(got/tot*100),m=st.mock.m50||{best:0,n:0};
- st.mock.m50={best:Math.max(m.best||0,score),last:score,n:(m.n||0)+1,at:Date.now()};
+ st.mock.m50={best:Math.max(m.best||0,score),last:score,n:(m.n||0)+1,at:Date.now()};gain(10+Math.round(score/2));
  save();setMock(null);
  go({v:"mockdone",score,ok:z.ids.length-miss.length,n:z.ids.length,miss,by,auto,used:Math.min(MLIM,Date.now()-z.t0),a:z.a,ids:z.ids});
 }
@@ -320,7 +373,7 @@ document.addEventListener("click",e=>{
  if(d.seg){view.tab=d.seg;return upd()}
  if(d.cards!==undefined)return go({v:"cards",cu:+d.cards,i:0,flip:false},"push");
  if(d.cu!==undefined){view.cu=+d.cu;view.i=0;view.flip=false;return upd()}
- if(d.know!==undefined){const L=cardsOf(view.cu||0),c=L[view.i];if(d.know==="1")st.card[c.key]=1;else delete st.card[c.key];save();
+ if(d.know!==undefined){const L=cardsOf(view.cu||0),c=L[view.i];if(d.know==="1")st.card[c.key]=1;else delete st.card[c.key];gain(d.know==="1"?2:1,r=>r.cards++);save();
   view.i++;if(view.left)while(view.i<L.length&&st.card[L[view.i].key])view.i++;view.flip=false;return upd()}
  if(d.start)return start(d.start);
  if(d.pick!==undefined)return pick(+d.pick);
@@ -333,7 +386,7 @@ document.addEventListener("click",e=>{
   case"mock":return mockStart(false);
   case"tlstart":return tlStart();
   case"tlview":return go({v:"tl",tu:0},"push");
-  case"tlnext":{const z=view;if(z.pos+1<z.qs.length){z.pos++;z.pick=null;upd();window.scrollTo(0,0);return}const m=st.mock.tl||{best:0,n:0};st.mock.tl={best:Math.max(m.best||0,z.ok),last:z.ok,n:(m.n||0)+1,at:Date.now()};save();return go({v:"tldone",ok:z.ok})}
+  case"tlnext":{const z=view;if(z.pos+1<z.qs.length){z.pos++;z.pick=null;upd();window.scrollTo(0,0);return}const m=st.mock.tl||{best:0,n:0};st.mock.tl={best:Math.max(m.best||0,z.ok),last:z.ok,n:(m.n||0)+1,at:Date.now()};gain(5*z.ok);save();return go({v:"tldone",ok:z.ok})}
   case"mresume":return mockStart(true);
   case"mprev":if(view.pos>0){view.pos--;setMock(view);upd();window.scrollTo(0,0)}return;
   case"mnext":if(view.pos+1<view.ids.length){view.pos++;setMock(view);upd();window.scrollTo(0,0)}return;
@@ -355,7 +408,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(view.v==="mock"&&/^[1-5]$/.test(e.key)){const b=document.querySelector(`[data-mpick="${+e.key-1}"]`);b&&b.click();return}if(view.v!=="quiz")return;if(view.pick===null&&/^[1-5]$/.test(e.key))pick(+e.key-1);else if(view.pick!==null&&(e.key==="Enter"||e.key==="ArrowRight")){e.preventDefault();next()}});
 
-window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[],card:s.card||st.card||{},mock:s.mock||st.mock||{}};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
+window.HK=Object.assign(window.HK||{},{get:()=>st,set:s=>{if(!s||!s.res)return;st={res:s.res,wrong:s.wrong||[],card:s.card||st.card||{},mock:s.mock||st.mock||{},g:Object.assign({xp:0,days:{},badges:{},solved:0,best:0},s.g||st.g||{})};try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};render()},rerender:()=>render(),toast});
 try{history.replaceState({view},"")}catch(e){}
 render();
 }
